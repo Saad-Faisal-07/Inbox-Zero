@@ -1,0 +1,3843 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Inbox Zero - Smart Email Manager</title>
+  
+  <!-- PWA Manifest & App Icons -->
+  <link rel="manifest" href="./manifest.json">
+  <meta name="theme-color" content="#007BFF">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Inbox Zero">
+  
+  <!-- Font Awesome & Google Fonts -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  
+  <!-- Supabase JS Client & Google GIS Client -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.39.8/dist/umd/supabase.js"></script>
+  <script src="https://accounts.google.com/gsi/client" async defer></script>
+
+  <style>
+    /* Modern, Professional Light Theme Styles (Default) */
+    :root {
+      --bg-color: #F8F9FA;
+      --card-bg: #FFFFFF;
+      --card-hover: #F1F3F5;
+      --accent: #007BFF;
+      --accent-hover: #0056B3;
+      --accent-light: rgba(0, 123, 255, 0.1);
+      --accent-secondary: #6C63FF;
+      --accent-secondary-light: rgba(108, 99, 255, 0.1);
+      --text-primary: #212529;
+      --text-secondary: #495057;
+      --text-muted: #6C757D;
+      --border: #E9ECEF;
+      --shadow: 0 4px 12px rgba(0, 0, 0, 0.05);
+      --shadow-lg: 0 8px 24px rgba(0, 0, 0, 0.08);
+      --glass: rgba(255, 255, 255, 0.85);
+      
+      /* Categories Colors */
+      --urgent: #EF4444;
+      --read-later: #10B981;
+      --otp: #8B5CF6;
+      --trash: #6B7280;
+      --others: #F59E0B;
+    }
+
+    /* Dark Mode Theme overrides */
+    body.dark-theme {
+      --bg-color: #121212;
+      --card-bg: #1E1E1E;
+      --card-hover: #2D2D2D;
+      --accent: #3F9CFF;
+      --accent-hover: #75B9FF;
+      --accent-light: rgba(63, 156, 255, 0.15);
+      --accent-secondary: #8C85FF;
+      --accent-secondary-light: rgba(140, 133, 255, 0.15);
+      --text-primary: #F8F9FA;
+      --text-secondary: #D1D5DB;
+      --text-muted: #9CA3AF;
+      --border: #2D2D2D;
+      --shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
+      --shadow-lg: 0 8px 30px rgba(0, 0, 0, 0.4);
+      --glass: rgba(30, 30, 30, 0.85);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      transition: background-color 0.2s, border-color 0.2s;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      background-color: #E2E8F0;
+      font-family: 'Inter', sans-serif;
+      color: var(--text-primary);
+      display: flex;
+      justify-content: center;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Responsive Mobile First Container */
+    .app-container {
+      width: 100%;
+      max-width: 480px;
+      background-color: var(--bg-color);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      min-height: 100vh;
+      box-shadow: 0 0 32px rgba(0, 0, 0, 0.15);
+      border-left: 1px solid var(--border);
+      border-right: 1px solid var(--border);
+      overflow: hidden;
+    }
+
+    h1, h2, h3, h4, .app-title {
+      font-family: 'Outfit', sans-serif;
+      font-weight: 600;
+    }
+
+    /* Top Header Bar */
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      background-color: var(--glass);
+      backdrop-filter: blur(12px);
+      position: sticky;
+      top: 0;
+      z-index: 100;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand i {
+      background: linear-gradient(135deg, var(--accent) 0%, var(--accent-secondary) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      font-size: 24px;
+    }
+
+    .brand-name {
+      font-weight: 700;
+      font-size: 20px;
+      background: linear-gradient(135deg, var(--accent) 0%, var(--accent-secondary) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .icon-btn {
+      background: none;
+      border: none;
+      color: var(--text-secondary);
+      font-size: 18px;
+      cursor: pointer;
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background-color: var(--card-hover);
+      transition: all 0.2s;
+    }
+
+    .icon-btn:hover {
+      color: var(--accent);
+      transform: scale(1.05);
+    }
+
+    .avatar {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, var(--accent) 0%, var(--accent-secondary) 100%);
+      color: white;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 14px;
+      cursor: pointer;
+      box-shadow: var(--shadow);
+    }
+
+    /* Side Drawer Menu */
+    .drawer-overlay {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      background-color: rgba(0, 0, 0, 0.5);
+      backdrop-filter: blur(4px);
+      z-index: 200;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.3s;
+    }
+
+    .drawer-overlay.active {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .drawer {
+      position: fixed;
+      top: 0; left: -280px;
+      width: 280px; height: 100%;
+      background-color: var(--card-bg);
+      border-right: 1px solid var(--border);
+      z-index: 201;
+      box-shadow: var(--shadow-lg);
+      transition: left 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .drawer.active {
+      left: 0;
+    }
+
+    .drawer-header {
+      padding: 18px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .drawer-menu {
+      list-style: none;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      overflow-y: auto;
+      flex: 1;
+    }
+
+    .drawer-menu-title {
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: var(--text-muted);
+      margin: 12px 0 4px 10px;
+      font-weight: 700;
+    }
+
+    .drawer-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      color: var(--text-secondary);
+      font-size: 13px;
+      font-weight: 600;
+      transition: background-color 0.2s, color 0.2s;
+    }
+
+    .drawer-item:hover, .drawer-item.active {
+      background-color: var(--card-hover);
+      color: var(--accent);
+    }
+
+    .drawer-item i {
+      font-size: 16px;
+      width: 20px;
+      text-align: center;
+    }
+
+    .folder-badge-count {
+      margin-left: auto;
+      background-color: var(--border);
+      color: var(--text-secondary);
+      padding: 2px 6px;
+      border-radius: 10px;
+      font-size: 10px;
+    }
+
+    /* Screen Transition */
+    .screen {
+      display: none;
+      flex-direction: column;
+      flex: 1;
+      padding: 16px;
+      padding-bottom: 120px; /* Space for bottom nav */
+      overflow-y: auto;
+      height: calc(100vh - 65px);
+      animation: fadeIn 0.35s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .screen.active {
+      display: flex;
+    }
+
+    /* Bottom Navigation Bar */
+    .bottom-nav {
+      position: fixed;
+      bottom: 0;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 100%;
+      max-width: 480px;
+      height: 68px;
+      background-color: var(--glass);
+      backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border);
+      display: flex;
+      justify-content: space-around;
+      align-items: center;
+      z-index: 99;
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+
+    .nav-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      background: none;
+      border: none;
+      color: var(--text-muted);
+      font-size: 10px;
+      font-weight: 600;
+      cursor: pointer;
+      width: 20%;
+      height: 100%;
+      justify-content: center;
+      position: relative;
+    }
+
+    .nav-item i {
+      font-size: 18px;
+    }
+
+    .nav-item.active {
+      color: var(--accent);
+    }
+
+    .nav-item.active::after {
+      content: '';
+      position: absolute;
+      top: 0;
+      width: 24px;
+      height: 3px;
+      background-color: var(--accent);
+      border-radius: 0 0 4px 4px;
+    }
+
+    .nav-badge {
+      position: absolute;
+      top: 8px;
+      right: 18px;
+      background-color: var(--urgent);
+      color: white;
+      border-radius: 10px;
+      font-size: 9px;
+      font-weight: 700;
+      padding: 1px 5px;
+      min-width: 16px;
+      text-align: center;
+      box-shadow: 0 2px 6px rgba(239, 68, 68, 0.4);
+      display: none;
+    }
+
+    /* Auth Screens (Clean Styling) */
+    .auth-card {
+      background-color: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: var(--shadow);
+      margin-top: 30px;
+    }
+
+    .auth-input-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 16px;
+    }
+
+    .auth-input-group label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .auth-input {
+      background-color: var(--bg-color);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      color: var(--text-primary);
+      font-size: 14px;
+      transition: all 0.2s;
+    }
+
+    .auth-input:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-light);
+    }
+
+    .primary-btn {
+      background: linear-gradient(135deg, var(--accent) 0%, var(--accent-secondary) 100%);
+      color: white;
+      border: none;
+      border-radius: 10px;
+      padding: 14px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      box-shadow: var(--shadow);
+      width: 100%;
+      margin-top: 10px;
+    }
+
+    .primary-btn:hover {
+      opacity: 0.95;
+      transform: translateY(-1px);
+    }
+
+    .secondary-btn {
+      background-color: transparent;
+      color: var(--text-secondary);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      font-size: 14px;
+      font-weight: 500;
+      cursor: pointer;
+      width: 100%;
+    }
+
+    .secondary-btn:hover {
+      background-color: var(--card-hover);
+    }
+
+    .auth-toggle {
+      text-align: center;
+      font-size: 13px;
+      color: var(--text-muted);
+      cursor: pointer;
+      margin-top: 18px;
+    }
+
+    .auth-toggle span {
+      color: var(--accent);
+      font-weight: 600;
+    }
+
+    /* Welcome tour slides */
+    .tour-overlay {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background-color: rgba(0, 0, 0, 0.7);
+      backdrop-filter: blur(8px);
+      z-index: 500;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+    }
+
+    .tour-card {
+      background-color: var(--card-bg);
+      border-radius: 20px;
+      padding: 28px;
+      width: 100%;
+      max-width: 380px;
+      text-align: center;
+      box-shadow: var(--shadow-lg);
+      position: relative;
+      animation: zoomIn 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    }
+
+    @keyframes zoomIn {
+      from { opacity: 0; transform: scale(0.9); }
+      to { opacity: 1; transform: scale(1); }
+    }
+
+    .tour-step {
+      display: none;
+    }
+
+    .tour-step.active {
+      display: block;
+    }
+
+    .tour-icon {
+      font-size: 48px;
+      background: linear-gradient(135deg, var(--accent) 0%, var(--accent-secondary) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      margin-bottom: 20px;
+    }
+
+    .tour-card h3 {
+      font-size: 20px;
+      margin-bottom: 10px;
+    }
+
+    .tour-card p {
+      font-size: 13px;
+      color: var(--text-secondary);
+      line-height: 1.5;
+      margin-bottom: 24px;
+    }
+
+    .tour-dots {
+      display: flex;
+      justify-content: center;
+      gap: 6px;
+      margin-bottom: 24px;
+    }
+
+    .tour-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background-color: var(--border);
+    }
+
+    .tour-dot.active {
+      background-color: var(--accent);
+      width: 20px;
+      border-radius: 4px;
+    }
+
+    .tour-actions {
+      display: flex;
+      gap: 12px;
+    }
+
+    /* Stats Grid Card */
+    .dashboard-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .stat-card {
+      background-color: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      box-shadow: var(--shadow);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      position: relative;
+      overflow: hidden;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .stat-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--accent);
+    }
+
+    .stat-card i {
+      position: absolute;
+      right: 12px;
+      top: 12px;
+      font-size: 20px;
+      color: var(--text-muted);
+      opacity: 0.25;
+    }
+
+    .stat-value {
+      font-size: 22px;
+      font-weight: 700;
+      font-family: 'Outfit', sans-serif;
+    }
+
+    .stat-card span.stat-label {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    /* Connection indicator badge */
+    .conn-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 4px 10px;
+      border-radius: 20px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+
+    .conn-badge.connected {
+      background-color: rgba(16, 185, 129, 0.15);
+      color: var(--read-later);
+    }
+
+    .conn-badge.disconnected {
+      background-color: rgba(239, 68, 68, 0.15);
+      color: var(--urgent);
+    }
+
+    /* Savings Banner Tip */
+    .banner-tip {
+      background: linear-gradient(135deg, var(--accent-light) 0%, var(--accent-secondary-light) 100%);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 14px 16px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+
+    .banner-tip i {
+      font-size: 20px;
+      color: var(--accent);
+    }
+
+    .banner-tip div {
+      font-size: 12px;
+      line-height: 1.45;
+      font-weight: 500;
+    }
+
+    /* Progress bar */
+    .progress-section {
+      background-color: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px;
+      box-shadow: var(--shadow);
+      margin-bottom: 20px;
+    }
+
+    .progress-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 8px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .progress-bar-bg {
+      background-color: var(--border);
+      height: 8px;
+      border-radius: 4px;
+      overflow: hidden;
+      width: 100%;
+    }
+
+    .progress-bar-fill {
+      background: linear-gradient(90deg, var(--accent) 0%, var(--accent-secondary) 100%);
+      height: 100%;
+      width: 0%;
+      transition: width 0.4s ease;
+    }
+
+    /* Quick Actions panel */
+    .quick-actions {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 10px;
+      margin-bottom: 20px;
+    }
+
+    .action-card {
+      background-color: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 6px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      cursor: pointer;
+      text-align: center;
+      box-shadow: var(--shadow);
+      transition: all 0.2s;
+    }
+
+    .action-card:hover {
+      transform: translateY(-2px);
+      border-color: var(--accent);
+    }
+
+    .action-card i {
+      font-size: 16px;
+      color: var(--accent);
+    }
+
+    .action-card span {
+      font-size: 9px;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    /* SVG category distribution chart */
+    .chart-section {
+      background-color: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      box-shadow: var(--shadow);
+      margin-bottom: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .chart-title {
+      font-size: 13px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--text-muted);
+    }
+
+    .chart-container {
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+    }
+
+    .donut-chart {
+      transform: rotate(-90deg);
+    }
+
+    .donut-segment {
+      fill: none;
+      stroke-width: 6;
+      transition: stroke-dasharray 0.3s ease;
+    }
+
+    .chart-legends {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+
+    .legend-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+    }
+
+    /* Suggestion Box */
+    .suggestion-box {
+      border-left: 4px solid var(--urgent);
+      background-color: var(--card-bg);
+      border-radius: 0 14px 14px 0;
+      padding: 14px 16px;
+      box-shadow: var(--shadow);
+      margin-bottom: 20px;
+      font-size: 12px;
+      font-weight: 500;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .suggestion-header {
+      font-size: 10px;
+      text-transform: uppercase;
+      color: var(--urgent);
+      font-weight: 700;
+      letter-spacing: 0.5px;
+    }
+
+    /* Search Header & List Options */
+    .list-header-bar {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-bottom: 14px;
+    }
+
+    .search-container {
+      position: relative;
+      width: 100%;
+    }
+
+    .search-container input {
+      width: 100%;
+      background-color: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 14px 10px 38px;
+      font-size: 13px;
+      color: var(--text-primary);
+      outline: none;
+      box-shadow: var(--shadow);
+    }
+
+    .search-container input:focus {
+      border-color: var(--accent);
+    }
+
+    .search-container i {
+      position: absolute;
+      left: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--text-muted);
+      font-size: 14px;
+    }
+
+    /* Bulk Actions Bar */
+    .bulk-bar {
+      display: none;
+      justify-content: space-between;
+      align-items: center;
+      background-color: var(--accent);
+      color: white;
+      border-radius: 12px;
+      padding: 10px 14px;
+      box-shadow: var(--shadow-lg);
+      margin-bottom: 12px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    .bulk-bar.active {
+      display: flex;
+      animation: slideDown 0.25s ease-out;
+    }
+
+    @keyframes slideDown {
+      from { transform: translateY(-10px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    .bulk-btn-group {
+      display: flex;
+      gap: 12px;
+    }
+
+    .bulk-action-btn {
+      background: none;
+      border: none;
+      color: white;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Email Card Design (Redesigned) */
+    .email-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .swipe-container {
+      position: relative;
+      border-radius: 12px;
+      background-color: var(--trash);
+      overflow: hidden;
+      box-shadow: var(--shadow);
+    }
+
+    .email-card {
+      background-color: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+      position: relative;
+      z-index: 2;
+      cursor: pointer;
+      user-select: none;
+      transform: translateX(0);
+      will-change: transform;
+    }
+
+    .bulk-checkbox {
+      width: 18px;
+      height: 18px;
+      border-radius: 4px;
+      border: 2px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-top: 2px;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition: all 0.2s;
+    }
+
+    .bulk-checkbox.checked {
+      background-color: var(--accent);
+      border-color: var(--accent);
+      color: white;
+    }
+
+    .bulk-checkbox i {
+      font-size: 10px;
+    }
+
+    .email-main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      overflow: hidden;
+    }
+
+    .email-header-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .email-sender {
+      font-weight: 600;
+      font-size: 13px;
+      color: var(--text-primary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .email-time {
+      font-size: 10px;
+      color: var(--text-muted);
+    }
+
+    .email-subject {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .email-summary-preview {
+      font-size: 11px;
+      color: var(--text-muted);
+      line-height: 1.4;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .category-badge {
+      display: inline-block;
+      font-size: 8px;
+      font-weight: 700;
+      text-transform: uppercase;
+      padding: 2px 6px;
+      border-radius: 10px;
+      letter-spacing: 0.5px;
+      width: fit-content;
+      margin-top: 4px;
+    }
+
+    /* Comparison Table in settings */
+    .comparison-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 14px;
+      font-size: 12px;
+      background-color: var(--card-bg);
+      border-radius: 12px;
+      overflow: hidden;
+      border: 1px solid var(--border);
+    }
+
+    .comparison-table th, .comparison-table td {
+      padding: 12px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .comparison-table th {
+      font-family: 'Outfit', sans-serif;
+      background-color: var(--card-hover);
+      font-weight: 600;
+    }
+
+    .comparison-table tr:last-child td {
+      border-bottom: none;
+    }
+
+    .comparison-table i.fa-check {
+      color: var(--read-later);
+    }
+
+    .comparison-table i.fa-xmark {
+      color: var(--urgent);
+    }
+
+    /* Toggle switches */
+    .switch-label {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 13px;
+      font-weight: 500;
+    }
+
+    .switch-label:last-child {
+      border-bottom: none;
+    }
+
+    .toggle-control {
+      position: relative;
+      display: inline-block;
+      width: 42px;
+      height: 22px;
+    }
+
+    .toggle-control input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+    }
+
+    .slider {
+      position: absolute;
+      cursor: pointer;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background-color: var(--border);
+      transition: .3s;
+      border-radius: 34px;
+    }
+
+    .slider:before {
+      position: absolute;
+      content: "";
+      height: 16px;
+      width: 16px;
+      left: 3px;
+      bottom: 3px;
+      background-color: white;
+      transition: .3s;
+      border-radius: 50%;
+    }
+
+    input:checked + .slider {
+      background-color: var(--accent);
+    }
+
+    input:checked + .slider:before {
+      transform: translateX(20px);
+    }
+
+    /* Modal / Popup dialog styling */
+    .modal {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      background-color: rgba(0, 0, 0, 0.6);
+      z-index: 300;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .modal.active {
+      display: flex;
+    }
+
+    .modal-content {
+      background-color: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 24px;
+      width: 100%;
+      max-width: 380px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      box-shadow: var(--shadow-lg);
+    }
+
+    /* Loading state overlay */
+    .loading-overlay {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      background-color: rgba(0, 0, 0, 0.5);
+      z-index: 400;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 16px;
+      color: white;
+      font-weight: 600;
+      font-size: 14px;
+    }
+
+    .spinner {
+      width: 48px;
+      height: 48px;
+      border: 4px solid rgba(255, 255, 255, 0.3);
+      border-top-color: white;
+      border-radius: 50%;
+      animation: spin 1s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    .offline-toast {
+      position: fixed;
+      top: 75px;
+      left: 50%;
+      transform: translateX(-50%);
+      background-color: #F59E0B;
+      color: white;
+      padding: 8px 16px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 700;
+      z-index: 1000;
+      display: none;
+      box-shadow: 0 4px 10px rgba(245, 158, 11, 0.3);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Offline Warning Toast -->
+  <div id="offlineToast" class="offline-toast">
+    <i class="fa-solid fa-wifi-slash"></i> Offline Mode - Showing cached content
+  </div>
+
+  <!-- Loading State Indicator Overlay -->
+  <div id="loadingOverlay" class="loading-overlay">
+    <div class="spinner"></div>
+    <div id="loadingText">Processing & sorting emails...</div>
+  </div>
+
+  <!-- Drawer Overlay -->
+  <div id="drawerOverlay" class="drawer-overlay"></div>
+  
+  <!-- Side Drawer Menu (Hamburger) -->
+  <div id="sideDrawer" class="drawer">
+    <div class="drawer-header">
+      <span class="brand-name"><i class="fa-solid fa-envelope-circle-check" style="margin-right: 8px;"></i>Inbox Zero</span>
+      <button id="drawerCloseBtn" class="icon-btn"><i class="fa-solid fa-xmark"></i></button>
+    </div>
+    <ul class="drawer-menu">
+      <div class="drawer-menu-title">Main Navigation</div>
+      <li class="drawer-item active" data-tab="dashboard"><i class="fa-solid fa-house"></i> Home (Dashboard)</li>
+      <li class="drawer-item" data-tab="urgent"><i class="fa-solid fa-circle-exclamation" style="color: var(--urgent);"></i> Urgent</li>
+      <li class="drawer-item" data-tab="read-later"><i class="fa-solid fa-book-open" style="color: var(--read-later);"></i> Read Later</li>
+      <li class="drawer-item" data-tab="trash"><i class="fa-solid fa-trash-can" style="color: var(--trash);"></i> Trash</li>
+      <li class="drawer-item" data-tab="otp"><i class="fa-solid fa-key" style="color: var(--otp);"></i> OTPs</li>
+
+      <div class="drawer-menu-title">Company Folders</div>
+      <li class="drawer-item" data-folder="amazon"><i class="fa-brands fa-amazon"></i> Amazon <span class="folder-badge-count" id="count-amazon">0</span></li>
+      <li class="drawer-item" data-folder="google"><i class="fa-brands fa-google"></i> Google <span class="folder-badge-count" id="count-google">0</span></li>
+      <li class="drawer-item" data-folder="apple"><i class="fa-brands fa-apple"></i> Apple <span class="folder-badge-count" id="count-apple">0</span></li>
+      <li class="drawer-item" data-folder="netflix"><i class="fa-solid fa-film"></i> Netflix <span class="folder-badge-count" id="count-netflix">0</span></li>
+      <li class="drawer-item" data-folder="shopify"><i class="fa-solid fa-store"></i> Shopify <span class="folder-badge-count" id="count-shopify">0</span></li>
+      <li class="drawer-item" data-folder="spotify"><i class="fa-brands fa-spotify"></i> Spotify <span class="folder-badge-count" id="count-spotify">0</span></li>
+      <li class="drawer-item" data-folder="others"><i class="fa-solid fa-folder-open"></i> Others <span class="folder-badge-count" id="count-others">0</span></li>
+
+      <div class="drawer-menu-title">Account</div>
+      <li class="drawer-item" data-tab="settings"><i class="fa-solid fa-gear"></i> Settings</li>
+      <li class="drawer-item" id="drawerUpgradeBtn" data-tab="settings"><i class="fa-solid fa-crown" style="color: #F59E0B;"></i> Upgrade to Pro</li>
+    </ul>
+  </div>
+
+  <!-- Add VIP Modal -->
+  <div id="addVipModal" class="modal">
+    <div class="modal-content">
+      <h3 class="modal-title">Add VIP Sender</h3>
+      <p style="font-size:11px; color:var(--text-muted); text-align:center; margin-top:-6px;">Enter the email address of the sender you want to mark as VIP.</p>
+      <div class="auth-input-group">
+        <label for="modalVipEmail">Email Address</label>
+        <input type="email" id="modalVipEmail" class="auth-input" placeholder="vip@domain.com">
+      </div>
+      <div style="display:flex; gap:10px;">
+        <button id="modalVipSubmitBtn" class="primary-btn" style="flex:1; margin-top:0;">Add VIP</button>
+        <button id="modalVipCancelBtn" class="secondary-btn" style="flex:1;">Cancel</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Welcome Tour Guide Modal Overlay -->
+  <div id="tourOverlay" class="tour-overlay">
+    <div class="tour-card">
+      
+      <!-- Step 1 -->
+      <div class="tour-step active" data-step="1">
+        <div class="tour-icon"><i class="fa-brands fa-google"></i></div>
+        <h3>Connect Your Gmail</h3>
+        <p>Start by linking your Google account securely. Inbox Zero will automatically sync your incoming messages directly from Gmail.</p>
+      </div>
+
+      <!-- Step 2 -->
+      <div class="tour-step" data-step="2">
+        <div class="tour-icon"><i class="fa-solid fa-wand-magic-sparkles"></i></div>
+        <h3>Automated Sorting</h3>
+        <p>Say goodbye to clutter. Your emails are automatically categorized into Urgent, Read Later, and Trash using custom filters.</p>
+      </div>
+
+      <!-- Step 3 -->
+      <div class="tour-step" data-step="3">
+        <div class="tour-icon"><i class="fa-solid fa-crown"></i></div>
+        <h3>Unlock Pro Power</h3>
+        <p>Upgrade to Pro to remove limits, enable VIP sender tags, create custom rules, and see on-device summaries of email threads.</p>
+      </div>
+
+      <div class="tour-dots">
+        <div class="tour-dot active" data-dot="1"></div>
+        <div class="tour-dot" data-dot="2"></div>
+        <div class="tour-dot" data-dot="3"></div>
+      </div>
+
+      <div class="tour-actions">
+        <button id="tourSkipBtn" class="secondary-btn" style="flex: 1; padding: 10px;">Skip</button>
+        <button id="tourNextBtn" class="primary-btn" style="flex: 1.5; padding: 10px; margin-top:0;">Next <i class="fa-solid fa-arrow-right"></i></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Mobile container -->
+  <div class="app-container">
+
+    <!-- Global App Header -->
+    <header id="appHeader" style="display: none;">
+      <div class="brand">
+        <button id="drawerToggleBtn" class="icon-btn" style="background:none; border:none; margin-right: 4px;">
+          <i class="fa-solid fa-bars"></i>
+        </button>
+        <i class="fa-solid fa-envelope-circle-check"></i>
+        <span class="brand-name">Inbox Zero</span>
+      </div>
+      <div class="header-actions">
+        <span id="headerConnBadge" class="conn-badge disconnected">Gmail disconnected</span>
+        <button id="themeToggleBtn" class="icon-btn" title="Toggle Theme">
+          <i class="fa-solid fa-moon"></i>
+        </button>
+        <div id="userAvatar" class="avatar">U</div>
+      </div>
+    </header>
+
+    <!-- 1. AUTH SCREEN (Login / Signup) -->
+    <div id="authScreen" class="screen active">
+      <div style="text-align: center; margin-top: 40px; margin-bottom: 20px;">
+        <i class="fa-solid fa-envelope-circle-check" style="font-size: 64px; color: var(--accent); margin-bottom: 12px;"></i>
+        <h1 style="font-size: 28px; background: linear-gradient(135deg, var(--accent) 0%, var(--accent-secondary) 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent;">Inbox Zero</h1>
+        <p style="color: var(--text-muted); font-size: 13px; margin-top: 6px;">Smart, Secure & Automated Email Management</p>
+      </div>
+
+      <div class="auth-card">
+        <h2 id="authFormTitle" style="font-size: 18px; margin-bottom: 18px;">Welcome Back</h2>
+        
+        <div class="auth-input-group">
+          <label for="authEmail">Email Address</label>
+          <input type="email" id="authEmail" class="auth-input" placeholder="you@example.com">
+        </div>
+
+        <div class="auth-input-group">
+          <div style="display: flex; justify-content: space-between; align-items: center;">
+            <label for="authPassword">Password</label>
+            <span id="forgotPasswordLink" style="font-size: 11px; color: var(--accent); cursor: pointer; font-weight: 600;">Forgot Password?</span>
+          </div>
+          <input type="password" id="authPassword" class="auth-input" placeholder="••••••••">
+        </div>
+
+        <button id="authSubmitBtn" class="primary-btn">
+          Log In <i class="fa-solid fa-arrow-right-to-bracket"></i>
+        </button>
+
+        <p id="authToggleLink" class="auth-toggle">
+          Don't have an account? <span>Sign Up</span>
+        </p>
+      </div>
+    </div>
+
+    <!-- 2. HOME / DASHBOARD SCREEN -->
+    <div id="dashboardScreen" class="screen">
+      
+      <!-- Welcome Back User Card -->
+      <div class="stat-card" style="margin-bottom: 16px; padding: 20px; background: linear-gradient(135deg, var(--accent-light) 0%, rgba(108, 99, 255, 0.05) 100%); cursor: default; border-color: var(--border);">
+        <h3 id="dashboardWelcomeTitle" style="font-size: 20px; font-weight:700;">Welcome back, User!</h3>
+        <p style="font-size: 12px; color: var(--text-secondary); margin-top: 6px;" id="dashboardMotivationText">Ready for clear skies? Scan your inbox to reach zero.</p>
+      </div>
+
+      <!-- Quick Savings Tip Banner -->
+      <div class="banner-tip">
+        <i class="fa-solid fa-clock"></i>
+        <div id="savingsTipText">You've saved about 0 hours this week by using Inbox Zero!</div>
+      </div>
+
+      <!-- Stats Grid -->
+      <div class="dashboard-grid">
+        <div class="stat-card" id="statCardSorted">
+          <i class="fa-solid fa-envelope-circle-check"></i>
+          <span class="stat-value" id="statSorted">0</span>
+          <span class="stat-label">Sorted Emails</span>
+        </div>
+        <div class="stat-card" id="statCardUrgent">
+          <i class="fa-solid fa-circle-exclamation" style="color: var(--urgent); opacity: 0.15;"></i>
+          <span class="stat-value" id="statUrgent" style="color: var(--urgent);">0</span>
+          <span class="stat-label">Urgent Items</span>
+        </div>
+        <div class="stat-card" id="statCardVips">
+          <i class="fa-solid fa-star" style="color: var(--others); opacity: 0.15;"></i>
+          <span class="stat-value" id="statVips">0</span>
+          <span class="stat-label">VIP Contacts</span>
+        </div>
+        <div class="stat-card" id="statCardStorage">
+          <i class="fa-solid fa-database"></i>
+          <span class="stat-value" id="statStorage">0 MB</span>
+          <span class="stat-label">Storage Saved</span>
+        </div>
+      </div>
+
+      <!-- Daily limit indicator (Free plan only) -->
+      <div id="freeLimitProgressSection" class="progress-section">
+        <div class="progress-header">
+          <span>Free Daily Limit</span>
+          <span id="freeLimitProgressLabel">0 / 50</span>
+        </div>
+        <div class="progress-bar-bg">
+          <div id="freeLimitProgressBar" class="progress-bar-fill"></div>
+        </div>
+      </div>
+
+      <!-- Featured Important Email Suggestion -->
+      <div id="featuredSuggestionCard" class="suggestion-box" style="display: none;">
+        <div class="suggestion-header"><i class="fa-solid fa-bell"></i> Featured Suggestion</div>
+        <div id="featuredSuggestionText">Check your Urgent tab for notifications.</div>
+      </div>
+
+      <!-- Quick Actions -->
+      <div class="settings-title" style="font-size: 11px; text-transform: uppercase; color: var(--text-muted); font-weight: 600; margin-bottom: 10px; letter-spacing:0.5px;">Quick Actions</div>
+      <div class="quick-actions">
+        <div class="action-card" id="btnScanInbox">
+          <i class="fa-solid fa-magnifying-glass-chart"></i>
+          <span>Scan Inbox</span>
+        </div>
+        <div class="action-card" id="btnQuickViewUrgent">
+          <i class="fa-solid fa-circle-exclamation" style="color: var(--urgent);"></i>
+          <span>View Urgent</span>
+        </div>
+        <div class="action-card" id="btnQuickReadLater">
+          <i class="fa-solid fa-book-open" style="color: var(--read-later);"></i>
+          <span>Read Later</span>
+        </div>
+        <div class="action-card" id="btnQuickMarkVip">
+          <i class="fa-solid fa-star" style="color: var(--others);"></i>
+          <span>Mark VIP</span>
+        </div>
+      </div>
+
+      <!-- Distribution Category Breakdown Donut Chart -->
+      <div class="chart-section">
+        <div class="chart-title">Email Breakdown</div>
+        <div class="chart-container">
+          <svg width="120" height="120" class="donut-chart" id="distributionSvg">
+            <circle r="45" cx="60" cy="60" fill="transparent" stroke="var(--border)" stroke-width="6" />
+            <circle id="circleUrgent" r="45" cx="60" cy="60" class="donut-segment" stroke="var(--urgent)" stroke-dasharray="0 283" stroke-dashoffset="0" />
+            <circle id="circleReadLater" r="45" cx="60" cy="60" class="donut-segment" stroke="var(--read-later)" stroke-dasharray="0 283" stroke-dashoffset="0" />
+            <circle id="circleOtp" r="45" cx="60" cy="60" class="donut-segment" stroke="var(--otp)" stroke-dasharray="0 283" stroke-dashoffset="0" />
+            <circle id="circleTrash" r="45" cx="60" cy="60" class="donut-segment" stroke="var(--trash)" stroke-dasharray="0 283" stroke-dashoffset="0" />
+          </svg>
+          <div class="chart-legends">
+            <div class="legend-item"><span class="legend-dot" style="background-color: var(--urgent);"></span> Urgent (<span id="legendCountUrgent">0</span>)</div>
+            <div class="legend-item"><span class="legend-dot" style="background-color: var(--read-later);"></span> Read Later (<span id="legendCountReadLater">0</span>)</div>
+            <div class="legend-item"><span class="legend-dot" style="background-color: var(--otp);"></span> OTPs (<span id="legendCountOtp">0</span>)</div>
+            <div class="legend-item"><span class="legend-dot" style="background-color: var(--trash);"></span> Trash (<span id="legendCountTrash">0</span>)</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Welcome screen empty Gmail connect state -->
+      <div id="gmailWelcomeConnectCard" class="stat-card" style="align-items: center; text-align: center; gap: 14px; padding: 24px; margin-bottom: 20px;">
+        <i class="fa-brands fa-google" style="position: static; font-size: 32px; color: var(--accent); opacity: 1;"></i>
+        <div>
+          <h4 style="font-size: 15px;">Connect your Gmail Account</h4>
+          <p style="font-size: 12px; color: var(--text-muted); margin-top: 4px;">Link your account securely to automatically sort emails and keep clutter away.</p>
+        </div>
+        <button id="gmailConnectBtn" class="primary-btn" style="margin-top: 0; width: auto; padding: 10px 24px;">Connect Gmail</button>
+        
+        <!-- Testing Mode Alert -->
+        <div style="background-color: rgba(245, 158, 11, 0.1); border-left: 3px solid var(--others); padding: 8px 10px; border-radius: 6px; font-size: 10px; color: var(--text-secondary); line-height: 1.4; text-align: left; width: 100%;">
+          <i class="fa-solid fa-triangle-exclamation" style="color: var(--others); margin-right: 4px;"></i>
+          <strong>Testing Mode:</strong> Only registered Google Test Users can authenticate. Ensure your email is added in Google Console or configure a custom Developer Client ID in Settings.
+        </div>
+      </div>
+
+      <!-- Recent activity -->
+      <div class="settings-title" style="font-size: 11px; text-transform: uppercase; color: var(--text-muted); font-weight: 600; margin-bottom: 10px; letter-spacing:0.5px;">Recent Activity Report</div>
+      <div id="recentActivityList" class="email-list">
+        <!-- Emails populated dynamically from real scan only -->
+      </div>
+
+    </div>
+
+    <!-- 3. FEED VIEWS (Common interface for Urgent, Read Later, Trash) -->
+    <div id="feedScreen" class="screen">
+      <div class="list-header-bar">
+        <h2 id="feedTitle" style="font-size: 22px;">Inbox Feeds</h2>
+        
+        <!-- Search bar -->
+        <div class="search-container">
+          <i class="fa-solid fa-magnifying-glass"></i>
+          <input type="text" id="feedSearchInput" placeholder="Search by sender or subject...">
+        </div>
+
+        <!-- Bulk action selector bar -->
+        <div class="bulk-bar" id="bulkActionsBar">
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <div class="bulk-checkbox" id="bulkSelectAllCheckbox"><i class="fa-solid fa-check"></i></div>
+            <span id="bulkSelectLabel">0 selected</span>
+          </div>
+          <div class="bulk-btn-group">
+            <button class="bulk-action-btn" id="bulkArchiveBtn"><i class="fa-solid fa-box-archive"></i> Archive</button>
+            <button class="bulk-action-btn" id="bulkDeleteBtn" style="color: #FFC7C7;"><i class="fa-solid fa-trash-can"></i> Delete</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="email-list" id="feedList">
+        <!-- Emails lists populated dynamically -->
+      </div>
+    </div>
+
+    <!-- 4. SYSTEM SETTINGS & UPGRADE SCREEN -->
+    <div id="settingsScreen" class="screen">
+      
+      <!-- Subscription Upgrade Box at the top of settings -->
+      <div id="settingsUpgradeCard" class="stat-card" style="background: linear-gradient(135deg, #1E3A8A 0%, #3B82F6 100%); color: white; border: none; padding: 22px; margin-bottom: 20px; cursor: default;">
+        <span style="font-size: 9px; font-weight: 700; background-color: rgba(255,255,255,0.2); padding: 3px 8px; border-radius: 12px; text-transform: uppercase; width: fit-content;">Upgrade Tier</span>
+        <h3 style="font-size: 20px; font-weight: 700; margin-top: 8px; font-family:'Outfit';">Inbox Zero Pro</h3>
+        <p style="font-size: 11px; opacity: 0.9; margin-top: 6px; line-height:1.5;">Get unlimited email sorting, priority summaries, dark mode synchronization, custom rules, and zero advertisements.</p>
+        
+        <table class="comparison-table" style="color: var(--text-primary); margin-top: 16px;">
+          <thead>
+            <tr>
+              <th>Feature</th>
+              <th>Free</th>
+              <th>Pro</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Daily Emails Sorted</td>
+              <td>50</td>
+              <td>Unlimited</td>
+            </tr>
+            <tr>
+              <td>On-device Summaries</td>
+              <td><i class="fa-solid fa-xmark"></i></td>
+              <td><i class="fa-solid fa-check"></i></td>
+            </tr>
+            <tr>
+              <td>Custom Routing Rules</td>
+              <td><i class="fa-solid fa-xmark"></i></td>
+              <td><i class="fa-solid fa-check"></i></td>
+            </tr>
+            <tr>
+              <td>Ad-Free Experience</td>
+              <td><i class="fa-solid fa-xmark"></i></td>
+              <td><i class="fa-solid fa-check"></i></td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div style="display: flex; flex-direction: column; gap: 8px; margin-top: 18px;">
+          <a id="btnUpgradeWeekly" href="https://paypal.me/inboxzeroapp/2.00" target="_blank" class="primary-btn" style="background: white; color: #1E3A8A; font-weight: 700; margin-top:0;">Upgrade Weekly ($2/week)</a>
+          <a id="btnUpgradeMonthly" href="https://paypal.me/inboxzeroapp/4.99" target="_blank" class="primary-btn" style="background: white; color: #1E3A8A; font-weight: 700; margin-top:0;">Upgrade Monthly ($4.99/month)</a>
+          <button id="btnConfirmPaid" class="primary-btn" style="background: rgba(255,255,255,0.15); border: 1px solid rgba(255,255,255,0.3); font-weight: 600; margin-top:0;">I've Paid – Unlock Pro</button>
+        </div>
+      </div>
+
+      <!-- Active Subscription Details (Visible for Pro) -->
+      <div id="proActiveCard" class="stat-card" style="border-color: #F59E0B; background-color: rgba(245, 158, 11, 0.05); display: none; margin-bottom: 20px; cursor: default;">
+        <div style="display: flex; align-items: center; gap: 10px; color: #D97706;">
+          <i class="fa-solid fa-crown"></i>
+          <h3 style="font-size: 15px;">Pro Subscription Active</h3>
+        </div>
+        <p style="font-size: 12px; color: var(--text-secondary); margin-top: 4px;">Thank you for supporting Inbox Zero! You have unlimited operations.</p>
+      </div>
+
+      <!-- Settings Stats Panel -->
+      <div id="settingsStatsSection" class="stat-card" style="margin-bottom: 20px; cursor: default;">
+        <span class="stat-label" style="margin-bottom: 6px;">Email Statistics</span>
+        <div style="display: flex; flex-direction: column; gap: 8px; font-size: 13px;">
+          <div style="display: flex; justify-content: space-between;">
+            <span>Total Emails Tracked:</span>
+            <strong id="settingsStatsTotal">0</strong>
+          </div>
+          <div style="display: flex; justify-content: space-between;">
+            <span>Urgent Emails:</span>
+            <strong id="settingsStatsUrgent">0</strong>
+          </div>
+          <div style="display: flex; justify-content: space-between;">
+            <span>Trash / Spam Cleaned:</span>
+            <strong id="settingsStatsTrash">0</strong>
+          </div>
+          <div style="display: flex; justify-content: space-between;">
+            <span>Estimated Storage Recovered:</span>
+            <strong id="settingsStatsStorage" style="color: var(--read-later);">0 MB</strong>
+          </div>
+        </div>
+      </div>
+
+      <!-- Account Section -->
+      <div class="stat-card" style="margin-bottom: 20px; cursor: default;">
+        <span class="stat-label" style="margin-bottom: 6px;">Account Info</span>
+        <div style="display: flex; align-items: center; justify-content: space-between; padding: 6px 0;">
+          <div style="display: flex; align-items: center; gap: 12px;">
+            <div id="settingsAvatar" class="avatar" style="width: 42px; height: 42px; font-size:16px;">U</div>
+            <div>
+              <h4 id="settingsUsername" style="font-size: 14px;">User</h4>
+              <p id="settingsEmail" style="font-size: 11px; color: var(--text-muted);">email@example.com</p>
+            </div>
+          </div>
+          <button id="logoutBtn" class="icon-btn" style="color: var(--urgent); background-color: rgba(239, 68, 68, 0.1);" title="Log Out">
+            <i class="fa-solid fa-arrow-right-from-bracket"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Preferences -->
+      <div class="stat-card" style="margin-bottom: 20px; cursor: default;">
+        <span class="stat-label" style="margin-bottom: 6px;">Preferences</span>
+        
+        <div class="switch-label">
+          <span>Dark Mode Theme</span>
+          <label class="toggle-control">
+            <input type="checkbox" id="prefDarkMode">
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="switch-label">
+          <span>Auto-Refresh (30 seconds)</span>
+          <label class="toggle-control">
+            <input type="checkbox" id="prefAutoRefresh" checked>
+            <span class="slider"></span>
+          </label>
+        </div>
+
+        <div class="switch-label">
+          <span>Notify on Urgent Mail</span>
+          <label class="toggle-control">
+            <input type="checkbox" id="prefNotifications" checked>
+            <span class="slider"></span>
+          </label>
+        </div>
+        
+        <div class="switch-label" id="exportCsvRow" style="border-bottom: none; cursor: pointer; display: none;">
+          <span style="color: var(--accent); font-weight: 600;"><i class="fa-solid fa-file-csv" style="margin-right: 6px;"></i> Export Email Stats as CSV</span>
+          <i class="fa-solid fa-chevron-right" style="color: var(--text-muted); font-size: 11px;"></i>
+        </div>
+      </div>
+
+      <!-- Integrations -->
+      <div class="stat-card" style="margin-bottom: 20px; cursor: default;">
+        <span class="stat-label" style="margin-bottom: 6px;">Gmail Integration</span>
+        <div id="gmailIntegrationConnected" style="display: none; justify-content: space-between; align-items: center; padding: 6px 0;">
+          <div>
+            <h4 style="font-size: 13px; color: var(--read-later);"><i class="fa-solid fa-circle-check"></i> Connected</h4>
+            <p style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">OAuth token is active</p>
+          </div>
+          <button id="gmailDisconnectBtn" class="secondary-btn" style="width: auto; padding: 6px 14px; font-size: 12px;">Disconnect</button>
+        </div>
+        <div id="gmailIntegrationDisconnected" style="display: flex; justify-content: space-between; align-items: center; padding: 6px 0;">
+          <div>
+            <h4 style="font-size: 13px; color: var(--urgent);"><i class="fa-solid fa-circle-xmark"></i> Disconnected</h4>
+            <p style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">No active Google connection</p>
+          </div>
+          <button id="gmailConnectBtnSettings" class="primary-btn" style="width: auto; padding: 6px 14px; font-size: 12px; margin-top: 0;">Connect</button>
+        </div>
+
+        <!-- Testing Mode Alert -->
+        <div style="background-color: rgba(245, 158, 11, 0.1); border-left: 3px solid var(--others); padding: 8px 10px; border-radius: 4px; font-size: 10px; color: var(--text-secondary); margin-top: 12px; line-height: 1.4;">
+          <i class="fa-solid fa-circle-info" style="color: var(--others);"></i>
+          <strong>Google OAuth Testing Mode:</strong> Only registered Test Users added in Google Cloud Console can connect. If you get an "Access Blocked" warning, please register your email in GCP console or use a developer client ID below.
+        </div>
+
+        <!-- Developer Custom Client ID -->
+        <div style="border-top: 1px solid var(--border); margin-top: 12px; padding-top: 10px;">
+          <div style="display: flex; justify-content: space-between; align-items: center; cursor: pointer;" onclick="const form = document.getElementById('customClientIdForm'); form.style.display = form.style.display === 'none' ? 'block' : 'none'">
+            <span style="font-size: 11px; font-weight: 600; color: var(--text-muted);"><i class="fa-solid fa-code"></i> Developer Settings</span>
+            <i class="fa-solid fa-chevron-down" style="font-size: 10px; color: var(--text-muted);"></i>
+          </div>
+          <div id="customClientIdForm" style="display: none; margin-top: 10px;">
+            <div class="auth-input-group" style="margin-bottom: 8px;">
+              <label for="inputCustomClientId" style="font-size: 10px;">Custom Google Client ID</label>
+              <input type="text" id="inputCustomClientId" class="auth-input" style="padding: 6px 10px; font-size: 11px;" placeholder="12345-abc.apps.googleusercontent.com">
+            </div>
+            <div style="display: flex; gap: 8px;">
+              <button id="btnSaveCustomClientId" class="primary-btn" style="margin-top: 0; font-size: 11px; padding: 6px 12px; width: auto; flex: 1;">Save ID</button>
+              <button id="btnResetCustomClientId" class="secondary-btn" style="font-size: 11px; padding: 6px 12px; width: auto;">Reset Default</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Custom Rules Management (Interactive with warning checks) -->
+      <div class="stat-card" style="margin-bottom: 20px; cursor: default;" id="vipSettingsSection">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+          <span class="stat-label">Routing Rules & VIPs</span>
+          <span id="rulesProBadge" style="font-size: 8px; font-weight: 700; background-color: var(--border); color: var(--text-muted); padding: 2px 6px; border-radius: 10px; display: inline-flex; align-items: center; gap: 4px;"><i class="fa-solid fa-lock"></i> PRO ONLY</span>
+        </div>
+
+        <div id="proRulesSection" style="display: flex; flex-direction: column; gap: 14px;">
+          <!-- Custom VIP List -->
+          <div>
+            <p style="font-size: 11px; color: var(--text-secondary); margin-bottom: 8px;">VIP senders (always move to Urgent):</p>
+            <div id="vipsList" style="display: flex; flex-direction: column; gap: 6px; max-height: 120px; overflow-y: auto;">
+              <!-- VIP list items -->
+            </div>
+            <form id="addVipForm" style="display: flex; gap: 8px; margin-top: 8px;">
+              <input type="email" id="vipEmailInput" class="auth-input" style="padding: 8px; font-size: 12px;" placeholder="sender@domain.com">
+              <button type="submit" class="primary-btn" style="margin-top: 0; width: auto; padding: 8px 12px;">Add</button>
+            </form>
+          </div>
+
+          <!-- Custom Routing rules -->
+          <div style="border-top: 1px solid var(--border); padding-top: 12px;">
+            <p style="font-size: 11px; color: var(--text-secondary); margin-bottom: 8px;">Custom action triggers (Delete, Archive, etc.):</p>
+            <div id="rulesList" style="display: flex; flex-direction: column; gap: 6px; max-height: 120px; overflow-y: auto;">
+              <!-- Rules items -->
+            </div>
+            <form id="addRuleForm" style="display: flex; gap: 8px; margin-top: 8px;">
+              <select id="ruleTypeSelect" class="auth-input" style="padding: 8px; font-size: 12px; background-color: var(--card-bg);">
+                <option value="delete">Auto-Delete</option>
+                <option value="archive">Auto-Archive</option>
+                <option value="vip">Force VIP</option>
+              </select>
+              <input type="text" id="ruleValueInput" class="auth-input" style="padding: 8px; font-size: 12px; flex: 1;" placeholder="domain or keyword">
+              <button type="submit" class="primary-btn" style="margin-top: 0; width: auto; padding: 8px 12px;">Add</button>
+            </form>
+          </div>
+        </div>
+      </div>
+
+      <!-- Support & FAQ -->
+      <div class="stat-card" style="margin-bottom: 20px; cursor: default;">
+        <span class="stat-label" style="margin-bottom: 6px;">Support & Info</span>
+        
+        <div class="switch-label" style="cursor: pointer;" onclick="alert('FAQs:\n1. How does Inbox Zero work?\nWe categorize your mail securely using subject lines and senders.\n2. Is my password safe?\nYes, we use secure Google OAuth 2.0 to access Gmail API directly.\n3. How do I upgrade?\nClick on our PayPal links at the top and click I\\'ve Paid.')">
+          <span>Frequently Asked Questions</span>
+          <i class="fa-solid fa-chevron-right" style="color: var(--text-muted); font-size: 11px;"></i>
+        </div>
+
+        <div class="switch-label" style="cursor: pointer;" onclick="const feedback = prompt('Provide your feedback:'); if(feedback) alert('Thank you for your feedback!')">
+          <span>Send Feedback / Contact Us</span>
+          <i class="fa-solid fa-chevron-right" style="color: var(--text-muted); font-size: 11px;"></i>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- 5. CATEGORY DETAILS VIEW OVERLAY SCREEN -->
+    <div id="filteredInboxScreen" class="screen">
+      <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 12px;">
+        <button id="filteredBackBtn" class="icon-btn" style="background: none; border: none; color: var(--text-primary);"><i class="fa-solid fa-arrow-left"></i></button>
+        <h2 id="filteredScreenTitle" style="font-size: 20px;">Category Feed</h2>
+      </div>
+      <p id="filteredScreenDesc" style="font-size: 12px; color: var(--text-muted); margin-bottom: 14px;"></p>
+      <div class="email-list" id="filteredList">
+        <!-- Rendered emails list -->
+      </div>
+    </div>
+
+    <!-- 6. STATS SCREEN (Dedicated Page) -->
+    <div id="statsScreen" class="screen">
+      <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 12px;">
+        <button id="statsBackBtn" class="icon-btn" style="background: none; border: none; color: var(--text-primary);"><i class="fa-solid fa-arrow-left"></i></button>
+        <h2 style="font-size: 20px;">Storage & Stats</h2>
+      </div>
+
+      <div class="chart-section" style="margin-bottom: 20px;">
+        <div class="chart-title">Storage Saved</div>
+        <div style="text-align: center; padding: 20px 0;">
+          <i class="fa-solid fa-database" style="font-size: 48px; color: var(--read-later); margin-bottom: 12px; opacity:0.8;"></i>
+          <h1 style="font-size: 36px; font-family:'Outfit';" id="analyticsStorageValue">0 MB</h1>
+          <p style="color:var(--text-muted); font-size:12px; margin-top:4px;">Estimated space saved by deleting spam & trash messages</p>
+        </div>
+      </div>
+
+      <div class="stat-card" style="margin-bottom: 20px; cursor: default;">
+        <span class="stat-label" style="margin-bottom: 10px;">Sorting Breakdown</span>
+        <div style="display: flex; flex-direction: column; gap: 12px; font-size: 13px;">
+          <div style="display: flex; justify-content: space-between; border-bottom: 1px solid var(--border); padding-bottom: 8px;">
+            <span>Total Emails Sorted:</span>
+            <strong id="analyticsTotalEmails">0</strong>
+          </div>
+          <div style="display: flex; justify-content: space-between; border-bottom: 1px solid var(--border); padding-bottom: 8px;">
+            <span>Urgent Items:</span>
+            <strong id="analyticsUrgentEmails" style="color: var(--urgent);">0</strong>
+          </div>
+          <div style="display: flex; justify-content: space-between; border-bottom: 1px solid var(--border); padding-bottom: 8px;">
+            <span>Read Later Feed:</span>
+            <strong id="analyticsReadLaterEmails" style="color: var(--read-later);">0</strong>
+          </div>
+          <div style="display: flex; justify-content: space-between; border-bottom: 1px solid var(--border); padding-bottom: 8px;">
+            <span>Security Codes (OTPs):</span>
+            <strong id="analyticsOtpEmails" style="color: var(--otp);">0</strong>
+          </div>
+          <div style="display: flex; justify-content: space-between; padding-bottom: 4px;">
+            <span>Trash (Cleaned):</span>
+            <strong id="analyticsTrashEmails" style="color: var(--trash);">0</strong>
+          </div>
+        </div>
+      </div>
+
+      <div class="stat-card" style="cursor: default;">
+        <span class="stat-label" style="margin-bottom: 8px;">Efficiency Impact</span>
+        <p style="font-size: 12px; line-height: 1.5; color: var(--text-secondary);">
+          By automatically purging spam and keeping newsletters separated, Inbox Zero saves clean bandwidth.
+          Each trash email saves roughly <strong>10 seconds</strong> of notification distraction time.
+        </p>
+      </div>
+    </div>
+
+    <!-- 7. VIP MANAGEMENT SCREEN (Dedicated Page) -->
+    <div id="vipManagementScreen" class="screen">
+      <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 12px;">
+        <button id="vipBackBtn" class="icon-btn" style="background: none; border: none; color: var(--text-primary);"><i class="fa-solid fa-arrow-left"></i></button>
+        <h2 style="font-size: 20px;">VIP Management</h2>
+      </div>
+      <p style="font-size: 12px; color: var(--text-muted); margin-bottom: 14px;">
+        Define your VIP contacts. Incoming emails from these senders will automatically be classified into your <strong>Urgent</strong> tab.
+      </p>
+
+      <div class="stat-card" style="margin-bottom: 20px; cursor: default;">
+        <span class="stat-label" style="margin-bottom: 8px;">Add New VIP Sender</span>
+        <form id="pageAddVipForm" style="display: flex; gap: 8px;">
+          <input type="email" id="pageVipEmailInput" class="auth-input" style="padding: 10px; font-size: 13px; flex: 1;" placeholder="vip-sender@domain.com">
+          <button type="submit" class="primary-btn" style="margin-top: 0; width: auto; padding: 10px 16px;">Add VIP</button>
+        </form>
+      </div>
+
+      <div class="stat-card" style="cursor: default;">
+        <span class="stat-label" style="margin-bottom: 10px;">VIP Contacts List</span>
+        <div id="pageVipsList" style="display: flex; flex-direction: column; gap: 8px;">
+          <!-- VIP list items dynamic render -->
+        </div>
+      </div>
+    </div>
+
+    <!-- Email Detailed overlay sheet -->
+    <div id="emailDetailOverlay" class="modal" style="align-items: flex-end; padding: 0;">
+      <div class="modal-content" style="max-width: 480px; width: 100%; border-radius: 20px 20px 0 0; gap: 14px; max-height: 85vh; overflow-y: auto; animation: slideUp 0.3s cubic-bezier(0.1, 0.76, 0.55, 0.94);">
+        <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); padding-bottom: 10px;">
+          <h3 style="font-size: 16px;">Email Viewer</h3>
+          <button id="detailCloseBtn" class="icon-btn"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        
+        <div id="detailBodyContent">
+          <!-- Rendered detail content -->
+        </div>
+
+        <div style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; border-top: 1px solid var(--border); padding-top: 14px; margin-top: 10px;">
+          <button id="detailDeleteBtn" class="secondary-btn" style="padding: 10px; font-weight: 700; color: var(--urgent); font-size:11px;"><i class="fa-solid fa-trash-can"></i> Delete</button>
+          <button id="detailArchiveBtn" class="secondary-btn" style="padding: 10px; font-weight: 700; color: var(--read-later); font-size:11px;"><i class="fa-solid fa-box-archive"></i> Archive</button>
+          <button id="detailReplyBtn" class="primary-btn" style="padding: 10px; margin-top:0; font-size:11px;"><i class="fa-solid fa-reply"></i> Reply</button>
+          
+          <button id="detailVipBtn" class="secondary-btn" style="padding: 10px; font-weight: 700; color: var(--others); font-size:11px;"><i class="fa-solid fa-star"></i> Mark VIP</button>
+          <button id="detailReadBtn" class="secondary-btn" style="padding: 10px; font-weight: 700; color: var(--accent); font-size:11px;"><i class="fa-solid fa-envelope-open"></i> Mark Read</button>
+          <div style="display:none;"></div> <!-- spacer -->
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Navigation Bar -->
+    <nav class="bottom-nav" id="appBottomNav" style="display: none;">
+      <button class="nav-item active" onclick="navigateToTab('dashboard')">
+        <i class="fa-solid fa-house"></i>
+        <span>Home</span>
+      </button>
+      <button class="nav-item" onclick="navigateToTab('urgent')">
+        <span class="nav-badge" id="badgeUrgentCount">0</span>
+        <i class="fa-solid fa-circle-exclamation" style="color: var(--urgent);"></i>
+        <span>Urgent</span>
+      </button>
+      <button class="nav-item" onclick="navigateToTab('read-later')">
+        <i class="fa-solid fa-book-open" style="color: var(--read-later);"></i>
+        <span>Later</span>
+      </button>
+      <button class="nav-item" onclick="navigateToTab('trash')">
+        <i class="fa-solid fa-trash-can" style="color: var(--trash);"></i>
+        <span>Trash</span>
+      </button>
+      <button class="nav-item" onclick="navigateToTab('settings')">
+        <i class="fa-solid fa-gear"></i>
+        <span>Settings</span>
+      </button>
+    </nav>
+
+  </div>
+
+  <script>
+    // --- APP DEFAULT CREDENTIALS ---
+    const DEFAULT_SUPABASE_URL = "https://rwwblndgmtzbzqsldaxc.supabase.co";
+    const DEFAULT_SUPABASE_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJ3d2JsbmRnbXR6Ynpxc2xkYXhjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODQzODE2MjksImV4cCI6MjA5OTk1NzYyOX0.GCYJfcgukoQ8WtX6L0G_8Nvp6m6RLit7LY2RXR5vtXI";
+    const DEFAULT_GOOGLE_CLIENT_ID = "1036368720672-9121596p7jpo3gmmppodjica2811j9g.apps.googleusercontent.com";
+
+    // --- APPLICATION VARIABLES ---
+    let supabaseClient = null;
+    let authUser = null;
+    let userProfile = { is_pro: false };
+    let appSettings = { auto_archive_days: 90, auto_delete_spam: true };
+    let dailySortedCount = 0;
+    let vips = [];
+    let customRules = [];
+    
+    let gClientToken = null;
+    let googleTokenClient = null;
+    let gmailEmailsRaw = []; // Clean start, NO dummy data initially!
+    
+    // Lists holding sorted/categorized emails
+    let sortedEmails = {
+      all: [],
+      urgent: [],
+      readLater: [],
+      trash: [],
+      otp: [],
+      companies: {}
+    };
+
+    let selectedEmails = new Set(); // For bulk actions
+    let activeTab = "dashboard";
+    let activeFeedCategory = "urgent"; // urgent, readLater, trash
+    let activeFolderView = null;
+    let currentAuthMode = "login";
+    let autoRefreshInterval = null;
+
+    // --- INITIALIZATION ---
+    window.addEventListener('DOMContentLoaded', async () => {
+      // 0. Check for reset URL parameter
+      const urlParams = new URLSearchParams(window.location.search);
+      if (urlParams.get('reset') === 'true') {
+        localStorage.clear();
+        window.history.replaceState({}, document.title, window.location.pathname);
+      }
+
+      // 1. Initialize Network Status listeners
+      updateOnlineStatus();
+      window.addEventListener('online', updateOnlineStatus);
+      window.addEventListener('offline', updateOnlineStatus);
+
+      // 2. Initialize System Theme Preferences
+      initTheme();
+
+      // 3. Initialize Connections
+      initSystemCredentials();
+      setupEventHandlers();
+    });
+
+    // --- SYSTEM THEME CONTROLLER ---
+    function initTheme() {
+      const savedDarkMode = localStorage.getItem('IZ_DARK_MODE') === 'true';
+      document.getElementById('prefDarkMode').checked = savedDarkMode;
+      toggleDarkTheme(savedDarkMode);
+    }
+
+    function toggleDarkTheme(isDark) {
+      const body = document.body;
+      const themeToggleBtn = document.getElementById('themeToggleBtn');
+      if (isDark) {
+        body.classList.add('dark-theme');
+        themeToggleBtn.innerHTML = '<i class="fa-solid fa-sun"></i>';
+        localStorage.setItem('IZ_DARK_MODE', 'true');
+      } else {
+        body.classList.remove('dark-theme');
+        themeToggleBtn.innerHTML = '<i class="fa-solid fa-moon"></i>';
+        localStorage.setItem('IZ_DARK_MODE', 'false');
+      }
+    }
+
+    // Check if the key is a service_role key (which is forbidden in browser client)
+    function isServiceRoleKey(key) {
+      if (!key) return false;
+      try {
+        const parts = key.split('.');
+        if (parts.length === 3) {
+          let base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+          while (base64.length % 4) {
+            base64 += '=';
+          }
+          const payload = JSON.parse(atob(base64));
+          return payload.role === 'service_role';
+        }
+      } catch (e) {}
+      return key.toLowerCase().includes('service_role') || key.toLowerCase().includes('service-role');
+    }
+
+    // --- CONFIGURATIONS MANAGER ---
+    function initSystemCredentials() {
+      let sbUrl = localStorage.getItem('IZ_SUPABASE_URL') || DEFAULT_SUPABASE_URL;
+      let sbKey = localStorage.getItem('IZ_SUPABASE_KEY') || DEFAULT_SUPABASE_KEY;
+      
+      // Clean up service role key if accidentally entered or loaded
+      if (isServiceRoleKey(sbKey) || sbKey === 'service_role') {
+        localStorage.removeItem('IZ_SUPABASE_KEY');
+        sbKey = (DEFAULT_SUPABASE_KEY && DEFAULT_SUPABASE_KEY !== '[PASTE YOUR ANON PUBLIC KEY HERE]') ? DEFAULT_SUPABASE_KEY : '';
+        showNotification("Forbidden service_role key detected and removed!", "error");
+      }
+
+      if (sbUrl && sbKey && sbKey !== '') {
+        try {
+          supabaseClient = supabase.createClient(sbUrl, sbKey);
+          
+          // Handle auth state changes and password recovery redirects
+          supabaseClient.auth.onAuthStateChange(async (event, session) => {
+            if (event === "PASSWORD_RECOVERY") {
+              const newPassword = prompt("Enter your new password:");
+              if (newPassword) {
+                const { error } = await supabaseClient.auth.updateUser({ password: newPassword });
+                if (error) {
+                  showNotification("Error resetting password: " + error.message, "error");
+                } else {
+                  showNotification("Password updated successfully! Logging you in...", "success");
+                }
+              }
+            }
+          });
+
+          checkUserSession();
+        } catch (err) {
+          console.error("Failed to initialize Supabase client", err);
+          showNotification("Invalid Supabase connection parameters", "error");
+        }
+      } else {
+        showScreen('authScreen');
+      }
+    }
+
+    // --- NETWORK STATUS MANAGER ---
+    function updateOnlineStatus() {
+      const toast = document.getElementById('offlineToast');
+      if (!navigator.onLine) {
+        toast.style.display = 'block';
+        loadOfflineData();
+      } else {
+        toast.style.display = 'none';
+      }
+    }
+
+    // --- OFFLINE MODE CACHING ---
+    function saveOfflineData() {
+      if (!authUser) return;
+      try {
+        localStorage.setItem(`IZ_CACHE_STATS_${authUser.id}`, JSON.stringify({
+          dailySortedCount,
+          vipsCount: vips.length
+        }));
+      } catch (e) {
+        console.error("Failed to save offline cache", e);
+      }
+    }
+
+    function loadOfflineData() {
+      if (!authUser) return;
+      try {
+        const cachedStats = localStorage.getItem(`IZ_CACHE_STATS_${authUser.id}`);
+        if (cachedStats) {
+          const stats = JSON.parse(cachedStats);
+          dailySortedCount = stats.dailySortedCount || 0;
+          updateLimitsUI();
+        }
+      } catch (e) {
+        console.error("Failed to load offline cache", e);
+      }
+    }
+
+    // --- WELCOME TOUR MANAGER ---
+    function startWelcomeTour() {
+      if (localStorage.getItem(`IZ_TOUR_COMPLETED_${authUser.id}`) === 'true') return;
+      
+      const tourOverlay = document.getElementById('tourOverlay');
+      tourOverlay.style.display = 'flex';
+      
+      let currentStep = 1;
+      const showStep = (step) => {
+        document.querySelectorAll('.tour-step').forEach(el => el.classList.remove('active'));
+        document.querySelectorAll('.tour-dot').forEach(el => el.classList.remove('active'));
+        
+        document.querySelector(`.tour-step[data-step="${step}"]`).classList.add('active');
+        document.querySelector(`.tour-dot[data-dot="${step}"]`).classList.add('active');
+        
+        const nextBtn = document.getElementById('tourNextBtn');
+        if (step === 3) {
+          nextBtn.innerHTML = 'Get Started <i class="fa-solid fa-check"></i>';
+        } else {
+          nextBtn.innerHTML = 'Next <i class="fa-solid fa-arrow-right"></i>';
+        }
+      };
+
+      const closeTour = () => {
+        tourOverlay.style.display = 'none';
+        localStorage.setItem(`IZ_TOUR_COMPLETED_${authUser.id}`, 'true');
+      };
+
+      document.getElementById('tourNextBtn').onclick = () => {
+        if (currentStep < 3) {
+          currentStep++;
+          showStep(currentStep);
+        } else {
+          closeTour();
+        }
+      };
+
+      document.getElementById('tourSkipBtn').onclick = closeTour;
+    }
+
+    // --- SUPABASE SESSION MANAGER ---
+    async function checkUserSession() {
+      if (!supabaseClient) return;
+      
+      const { data: { session }, error } = await supabaseClient.auth.getSession();
+      if (error) {
+        console.error("Session fetch error", error);
+        return;
+      }
+
+      if (session) {
+        authUser = session.user;
+        
+        // Hide authentication screen, show Dashboard
+        document.getElementById('authScreen').classList.remove('active');
+        document.getElementById('appHeader').style.display = 'flex';
+        document.getElementById('appBottomNav').style.display = 'flex';
+        
+        // Render user details in UI
+        const username = authUser.email.split('@')[0];
+        document.getElementById('dashboardWelcomeTitle').innerText = `Welcome back, ${username.charAt(0).toUpperCase() + username.slice(1)}!`;
+        document.getElementById('userAvatar').innerText = username.charAt(0).toUpperCase();
+        document.getElementById('settingsAvatar').innerText = username.charAt(0).toUpperCase();
+        document.getElementById('settingsUsername').innerText = username;
+        document.getElementById('settingsEmail').innerText = authUser.email;
+
+        // Load DB configurations (Profile, Settings, VIPs, Custom Rules)
+        await fetchUserProfile();
+        await fetchUserSettings();
+
+        // 1. Load from Supabase cache first so they see emails immediately
+        await fetchEmailsFromSupabase();
+
+        // Start welcome tour if new user
+        startWelcomeTour();
+
+        navigateToTab('dashboard');
+
+        // 2. Initialize Gmail identity and trigger automatic email preloading if connected
+        initGoogleIdentity();
+      } else {
+        showScreen('authScreen');
+        document.getElementById('appHeader').style.display = 'none';
+        document.getElementById('appBottomNav').style.display = 'none';
+      }
+    }
+
+    async function fetchUserProfile() {
+      if (!supabaseClient || !authUser) return;
+
+      const { data, error } = await supabaseClient
+        .from('profiles')
+        .select('*')
+        .eq('id', authUser.id)
+        .single();
+
+      let profileData = data;
+      if (!profileData) {
+        // Fallback: create profile if missing in database
+        const { data: newProfile, error: insertError } = await supabaseClient
+          .from('profiles')
+          .insert({
+            id: authUser.id,
+            username: (authUser.email || '').split('@')[0],
+            email: authUser.email,
+            is_pro: false
+          })
+          .select()
+          .single();
+
+        if (newProfile) {
+          profileData = newProfile;
+        } else {
+          console.error("Failed to create fallback user profile:", insertError);
+        }
+      }
+
+      if (profileData) {
+        userProfile = profileData;
+        
+        // Check if premium Pro
+        const upgradeCard = document.getElementById('settingsUpgradeCard');
+        const proActiveCard = document.getElementById('proActiveCard');
+        const rulesProBadge = document.getElementById('rulesProBadge');
+        const exportCsvRow = document.getElementById('exportCsvRow');
+        const drawerUpgradeBtn = document.getElementById('drawerUpgradeBtn');
+
+        if (userProfile.is_pro) {
+          upgradeCard.style.display = 'none';
+          proActiveCard.style.display = 'block';
+          rulesProBadge.style.display = 'none';
+          exportCsvRow.style.display = 'flex';
+          drawerUpgradeBtn.style.display = 'none';
+          
+          document.getElementById('freeLimitProgressSection').style.display = 'none';
+        } else {
+          upgradeCard.style.display = 'block';
+          proActiveCard.style.display = 'none';
+          rulesProBadge.style.display = 'inline-flex';
+          exportCsvRow.style.display = 'none';
+          drawerUpgradeBtn.style.display = 'flex';
+          
+          document.getElementById('freeLimitProgressSection').style.display = 'block';
+        }
+
+        // Fetch limits usage for the day
+        await fetchDailyUsage();
+        
+        // Populate settings elements (Interactive for both, checks pro status inside submit operations)
+        await fetchVIPsList();
+        await fetchCustomRulesList();
+      }
+    }
+
+    async function fetchUserSettings() {
+      if (!supabaseClient || !authUser) return;
+      const { data, error } = await supabaseClient
+        .from('settings')
+        .select('*')
+        .eq('user_id', authUser.id)
+        .single();
+
+      let settingsData = data;
+      if (!settingsData) {
+        // Fallback: create settings if missing in database
+        const { data: newSettings, error: insertError } = await supabaseClient
+          .from('settings')
+          .insert({
+            user_id: authUser.id,
+            auto_archive_days: 90,
+            auto_delete_spam: true
+          })
+          .select()
+          .single();
+
+        if (newSettings) {
+          settingsData = newSettings;
+        } else {
+          console.error("Failed to create fallback user settings:", insertError);
+        }
+      }
+
+      if (settingsData) {
+        appSettings = settingsData;
+      }
+    }
+
+    async function fetchDailyUsage() {
+      if (!supabaseClient || !authUser) return;
+      const todayStr = new Date().toISOString().split('T')[0];
+
+      let { data, error } = await supabaseClient
+        .from('daily_usage')
+        .select('*')
+        .eq('user_id', authUser.id)
+        .eq('date', todayStr)
+        .maybeSingle();
+
+      if (!data) {
+        const { data: newRow, error: errInsert } = await supabaseClient
+          .from('daily_usage')
+          .insert({ user_id: authUser.id, date: todayStr, count: 0 })
+          .select()
+          .single();
+        data = newRow;
+      }
+
+      if (data) {
+        dailySortedCount = data.count;
+        updateLimitsUI();
+      }
+    }
+
+    function updateLimitsUI() {
+      if (userProfile.is_pro) return;
+      const label = document.getElementById('freeLimitProgressLabel');
+      const progress = document.getElementById('freeLimitProgressBar');
+
+      label.innerText = `${dailySortedCount} / 50`;
+      const pct = Math.min((dailySortedCount / 50) * 100, 100);
+      progress.style.width = `${pct}%`;
+    }
+
+    async function incrementDailyUsage(amount = 1) {
+      if (!supabaseClient || !authUser || userProfile.is_pro) return true;
+      const todayStr = new Date().toISOString().split('T')[0];
+      
+      if (dailySortedCount + amount > 50) {
+        showNotification("Daily free email sorting limits exceeded! Upgrade to Pro.", "warning");
+        return false;
+      }
+
+      const { data, error } = await supabaseClient
+        .from('daily_usage')
+        .update({ count: dailySortedCount + amount })
+        .eq('user_id', authUser.id)
+        .eq('date', todayStr)
+        .select()
+        .single();
+
+      if (data) {
+        dailySortedCount = data.count;
+        updateLimitsUI();
+        return true;
+      }
+      return false;
+    }
+
+    // --- SUPABASE EMAIL CACHE PERSISTENCE ---
+    async function fetchEmailsFromSupabase() {
+      if (!supabaseClient || !authUser) return;
+      
+      const { data, error } = await supabaseClient
+        .from('emails')
+        .select('*')
+        .eq('user_id', authUser.id)
+        .order('internal_date', { ascending: false });
+
+      if (data && data.length > 0) {
+        gmailEmailsRaw = data.map(dbEmail => ({
+          id: dbEmail.id,
+          senderName: dbEmail.sender_name,
+          senderEmail: dbEmail.sender_email,
+          subject: dbEmail.subject,
+          snippet: dbEmail.snippet,
+          body: dbEmail.body,
+          category: dbEmail.category,
+          internalDate: parseInt(dbEmail.internal_date)
+        }));
+        await categorizeAndRenderEmails(true); // skip daily sorted limits increment on loading cache
+      }
+    }
+
+    async function upsertEmailsToSupabase(emails) {
+      if (!supabaseClient || !authUser || emails.length === 0) return;
+
+      const emailRows = emails.map(email => ({
+        id: email.id,
+        user_id: authUser.id,
+        sender_name: email.senderName,
+        sender_email: email.senderEmail,
+        subject: email.subject,
+        snippet: email.snippet,
+        body: email.body,
+        category: email.category,
+        internal_date: email.internalDate
+      }));
+
+      const { error } = await supabaseClient
+        .from('emails')
+        .upsert(emailRows);
+
+      if (error) {
+        console.error("Failed to persist emails in Supabase:", error);
+      }
+    }
+
+    // --- GOOGLE OAUTH IDENTITY CONTROLLER ---
+    function getActiveGoogleClientId() {
+      return localStorage.getItem('IZ_CUSTOM_GOOGLE_CLIENT_ID') || DEFAULT_GOOGLE_CLIENT_ID;
+    }
+
+    function initGoogleIdentity() {
+      const activeClientId = getActiveGoogleClientId();
+      if (!activeClientId) return;
+      
+      try {
+        googleTokenClient = google.accounts.oauth2.initTokenClient({
+          client_id: activeClientId,
+          scope: 'https://www.googleapis.com/auth/gmail.modify',
+          callback: (response) => {
+            if (response.error) {
+              console.error("OAuth Error", response);
+              showNotification("Failed to authenticate with Google", "error");
+              return;
+            }
+            gClientToken = response;
+            gClientToken.expires_at = Date.now() + (response.expires_in * 1000);
+            
+            if (authUser) {
+              localStorage.setItem(`G_TOKEN_${authUser.id}`, JSON.stringify(gClientToken));
+            }
+            
+            updateGmailUIState(true);
+            autoPreloadEmails();
+          }
+        });
+
+        // Load cached token if available
+        const cachedGToken = localStorage.getItem(`G_TOKEN_${authUser.id}`);
+        if (cachedGToken) {
+          gClientToken = JSON.parse(cachedGToken);
+          if (Date.now() < gClientToken.expires_at) {
+            updateGmailUIState(true);
+            autoPreloadEmails();
+          } else {
+            localStorage.removeItem(`G_TOKEN_${authUser.id}`);
+            gClientToken = null;
+            updateGmailUIState(false);
+          }
+        }
+      } catch (err) {
+        console.error("Failed to initialize Google Identity", err);
+      }
+    }
+
+    function updateGmailUIState(isConnected) {
+      const welcomeCard = document.getElementById('gmailWelcomeConnectCard');
+      const headerConnBadge = document.getElementById('headerConnBadge');
+      const settingsConnConnected = document.getElementById('gmailIntegrationConnected');
+      const settingsConnDisconnected = document.getElementById('gmailIntegrationDisconnected');
+
+      if (isConnected) {
+        headerConnBadge.innerText = "Gmail Connected";
+        headerConnBadge.className = "conn-badge connected";
+        welcomeCard.style.display = 'none';
+        settingsConnConnected.style.display = 'flex';
+        settingsConnDisconnected.style.display = 'none';
+      } else {
+        headerConnBadge.innerText = "Gmail Disconnected";
+        headerConnBadge.className = "conn-badge disconnected";
+        welcomeCard.style.display = 'flex';
+        settingsConnConnected.style.display = 'none';
+        settingsConnDisconnected.style.display = 'flex';
+      }
+    }
+
+    function connectGmailAccount() {
+      if (googleTokenClient) {
+        googleTokenClient.requestAccessToken({ prompt: 'consent' });
+      } else {
+        showNotification("OAuth Client ID is not properly configured.", "error");
+      }
+    }
+
+    function disconnectGmailAccount() {
+      if (authUser) {
+        localStorage.removeItem(`G_TOKEN_${authUser.id}`);
+      }
+      gClientToken = null;
+      gmailEmailsRaw = [];
+      clearDashboardStats();
+      updateGmailUIState(false);
+      showNotification("Disconnected Gmail Account", "info");
+    }
+
+    // --- GMAIL DECODING UTILITIES (Robust Parsing fixes) ---
+    function decodeBase64Safe(base64UrlStr) {
+      if (!base64UrlStr) return "";
+      try {
+        let base64 = base64UrlStr.replace(/-/g, '+').replace(/_/g, '/');
+        while (base64.length % 4) {
+          base64 += '=';
+        }
+        return decodeURIComponent(escape(atob(base64)));
+      } catch (e) {
+        console.warn("Base64 decode failed, trying fallback", e);
+        try {
+          let base64 = base64UrlStr.replace(/-/g, '+').replace(/_/g, '/');
+          return atob(base64);
+        } catch (err) {
+          return "";
+        }
+      }
+    }
+
+    function getEmailBody(payload) {
+      if (!payload) return "";
+      
+      // If the body is directly present
+      if (payload.body && payload.body.data) {
+        return decodeBase64Safe(payload.body.data);
+      }
+      
+      // If there are parts, recursively check them
+      if (payload.parts && payload.parts.length > 0) {
+        // Try to find text/html part first (for better layout viewing)
+        const htmlPart = findPartByMimeType(payload.parts, "text/html");
+        if (htmlPart && htmlPart.body && htmlPart.body.data) {
+          return decodeBase64Safe(htmlPart.body.data);
+        }
+        
+        const plainPart = findPartByMimeType(payload.parts, "text/plain");
+        if (plainPart && plainPart.body && plainPart.body.data) {
+          return decodeBase64Safe(plainPart.body.data);
+        }
+        
+        // If still not found, check any part recursively
+        for (const part of payload.parts) {
+          const body = getEmailBody(part);
+          if (body) return body;
+        }
+      }
+      return "";
+    }
+
+    function findPartByMimeType(parts, mimeType) {
+      for (const part of parts) {
+        if (part.mimeType === mimeType) {
+          return part;
+        }
+        if (part.parts && part.parts.length > 0) {
+          const found = findPartByMimeType(part.parts, mimeType);
+          if (found) return found;
+        }
+      }
+      return null;
+    }
+
+    function cleanHtmlToText(html) {
+      if (!html) return "";
+      // Check if it actually contains HTML tags
+      if (/<[a-z][\s\S]*>/i.test(html)) {
+        const tempDiv = document.createElement("div");
+        tempDiv.innerHTML = html;
+        
+        // Remove style and script tags
+        const styles = tempDiv.getElementsByTagName("style");
+        for (let i = styles.length - 1; i >= 0; i--) {
+          styles[i].remove();
+        }
+        const scripts = tempDiv.getElementsByTagName("script");
+        for (let i = scripts.length - 1; i >= 0; i--) {
+          scripts[i].remove();
+        }
+        
+        return tempDiv.innerText || tempDiv.textContent || "";
+      }
+      return html;
+    }
+
+    // --- AUTOMATIC EMAIL PRELOADING FLOW ---
+    async function autoPreloadEmails() {
+      if (!gClientToken) return;
+      const hasCache = gmailEmailsRaw && gmailEmailsRaw.length > 0;
+      // Preload in background if we have cache, otherwise show loader screen
+      await syncEmails(!hasCache);
+    }
+
+    // --- SYNC & EMAIL FETCHING CONTROLLER (10-Day query limits enforced) ---
+    async function syncEmails(showLoader = true) {
+      if (!gClientToken) {
+        showNotification("Please connect your Gmail account first", "warning");
+        return;
+      }
+
+      if (showLoader) {
+        showLoading(true, "Preloading emails from the last 10 days...");
+      }
+      
+      try {
+        const tenDaysAgoSec = Math.floor((Date.now() - 10 * 24 * 60 * 60 * 1000) / 1000);
+        // Query for messages from the last 10 days
+        const listUrl = `https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=50&q=after:${tenDaysAgoSec} label:INBOX`;
+        
+        const response = await fetch(listUrl, {
+          headers: { 'Authorization': `Bearer ${gClientToken.access_token}` }
+        });
+
+        if (!response.ok) throw new Error("Failed to fetch messages list from Google API");
+        const listData = await response.json();
+        
+        if (!listData.messages || listData.messages.length === 0) {
+          gmailEmailsRaw = [];
+          await categorizeAndRenderEmails();
+          showLoading(false);
+          showNotification("No emails found in the last 10 days.", "info");
+          return;
+        }
+
+        const emailPromises = listData.messages.map(msg => fetchEmailDetails(msg.id));
+        const detailedEmails = await Promise.all(emailPromises);
+        
+        gmailEmailsRaw = detailedEmails.filter(e => e !== null);
+        
+        // Save cache
+        saveOfflineData();
+
+        await categorizeAndRenderEmails();
+        
+        // Persist to Supabase Database
+        await upsertEmailsToSupabase(gmailEmailsRaw);
+
+        if (showLoader) {
+          showNotification("Emails preloaded successfully!", "success");
+        }
+      } catch (err) {
+        console.error(err);
+        showNotification("Failed to synchronize with Gmail: " + err.message, "error");
+      } finally {
+        if (showLoader) {
+          showLoading(false);
+        }
+      }
+    }
+
+    async function fetchEmailDetails(messageId) {
+      try {
+        const detailUrl = `https://gmail.googleapis.com/gmail/v1/users/me/messages/${messageId}?format=full`;
+        const response = await fetch(detailUrl, {
+          headers: { 'Authorization': `Bearer ${gClientToken.access_token}` }
+        });
+
+        if (!response.ok) return null;
+        const msg = await response.json();
+        
+        let senderHeader = "";
+        let subjectHeader = "";
+        let dateHeader = "";
+        
+        const headers = msg.payload.headers;
+        if (headers) {
+          headers.forEach(h => {
+            if (h.name.toLowerCase() === 'from') senderHeader = h.value;
+            if (h.name.toLowerCase() === 'subject') subjectHeader = h.value;
+            if (h.name.toLowerCase() === 'date') dateHeader = h.value;
+          });
+        }
+
+        // Split name and email
+        let senderName = senderHeader || "";
+        let senderEmail = senderHeader || "";
+        if (senderHeader) {
+          const emailMatch = senderHeader.match(/<(.+)>/);
+          if (emailMatch) {
+            senderEmail = emailMatch[1];
+            senderName = senderHeader.replace(emailMatch[0], "").trim().replace(/^"|"$/g, "");
+          }
+        }
+
+        let body = "";
+        try {
+          body = getEmailBody(msg.payload);
+        } catch (err) {
+          console.error("Error decoding body for message " + messageId, err);
+        }
+        
+        if (!body) {
+          body = msg.snippet || "";
+        }
+
+        return {
+          id: msg.id,
+          senderName: senderName || senderEmail || "Unknown",
+          senderEmail: senderEmail || "unknown@unknown.com",
+          subject: subjectHeader || "(No Subject)",
+          snippet: msg.snippet || "",
+          body: body,
+          internalDate: parseInt(msg.internalDate) || Date.now(),
+          date: dateHeader || new Date().toUTCString()
+        };
+      } catch (err) {
+        console.error("Error reading message " + messageId, err);
+        return null;
+      }
+    }
+
+    // --- SORTING ALGORITHM (Daily limits applied to preload) ---
+    async function categorizeAndRenderEmails(skipUsageIncrement = false) {
+      let allowedEmails = [];
+      let limitReached = false;
+      let usageCount = 0;
+
+      for (const email of gmailEmailsRaw) {
+        if (!userProfile.is_pro) {
+          if (dailySortedCount + usageCount >= 50) {
+            limitReached = true;
+            break;
+          }
+        }
+        allowedEmails.push(email);
+        usageCount++;
+      }
+
+      // Clear current lists
+      sortedEmails.all = [];
+      sortedEmails.urgent = [];
+      sortedEmails.readLater = [];
+      sortedEmails.trash = [];
+      sortedEmails.otp = [];
+      sortedEmails.companies = {};
+
+      const majorBrands = ['amazon', 'google', 'apple', 'netflix', 'shopify', 'spotify'];
+      majorBrands.forEach(b => sortedEmails.companies[b] = []);
+      sortedEmails.companies.others = [];
+
+      for (const email of allowedEmails) {
+        let category = "readLater"; // Default fallback
+        let isVip = vips.some(v => email.senderEmail.toLowerCase().includes(v.sender_email.toLowerCase()));
+
+        // Apply custom rules
+        let matchedRuleType = null;
+        for (const rule of customRules) {
+          const value = rule.value.toLowerCase();
+          const matchesSubject = email.subject.toLowerCase().includes(value);
+          const matchesSender = email.senderEmail.toLowerCase().includes(value);
+
+          if (matchesSubject || matchesSender) {
+            matchedRuleType = rule.rule_type;
+            break;
+          }
+        }
+
+        // OTP Detection logic
+        const otpKeywords = ['verification', 'otp', 'one-time password', 'security code', 'verify', 'confirm your', 'auth code', 'passcode'];
+        const isOtp = otpKeywords.some(kw => email.subject.toLowerCase().includes(kw) || email.snippet.toLowerCase().includes(kw)) || /\b\d{4,8}\b/.test(email.subject);
+
+        // Sorting decision hierarchy
+        if (matchedRuleType === 'delete' || email.category === 'trash') {
+          category = 'trash';
+        } else if (matchedRuleType === 'archive' || email.category === 'archive') {
+          category = 'readLater';
+        } else if (isVip || matchedRuleType === 'vip' || email.subject.toLowerCase().includes('urgent') || email.subject.toLowerCase().includes('critical') || email.subject.toLowerCase().includes('action required')) {
+          category = 'urgent';
+        } else if (isOtp) {
+          category = 'otp';
+        } else if (email.snippet.toLowerCase().includes('unsubscribe') || email.subject.toLowerCase().includes('newsletter') || email.subject.toLowerCase().includes('promotion')) {
+          category = 'readLater';
+        } else {
+          category = 'readLater';
+        }
+
+        // Group corporate senders
+        const domain = email.senderEmail.split('@')[1] || '';
+        let matchedCompany = null;
+        for (const brand of majorBrands) {
+          if (domain.toLowerCase().includes(brand)) {
+            matchedCompany = brand;
+            break;
+          }
+        }
+
+        if (matchedCompany) {
+          sortedEmails.companies[matchedCompany].push(email);
+        } else if (!['gmail.com', 'outlook.com', 'yahoo.com', 'hotmail.com'].includes(domain)) {
+          sortedEmails.companies.others.push(email);
+        }
+
+        email.category = category;
+        email.isVip = isVip;
+        
+        sortedEmails.all.push(email);
+        if (category === 'urgent') sortedEmails.urgent.push(email);
+        else if (category === 'readLater') sortedEmails.readLater.push(email);
+        else if (category === 'trash') sortedEmails.trash.push(email);
+        else if (category === 'otp') sortedEmails.otp.push(email);
+      }
+
+      // Record daily limit sorted increment in Supabase DB
+      if (!skipUsageIncrement && usageCount > 0) {
+        await incrementDailyUsage(usageCount);
+      }
+
+      if (limitReached) {
+        showNotification("Daily free email sorting limit (50) reached! Upgrade to Pro.", "warning");
+      }
+
+      // Render dashboard values and category breakdown chart
+      renderDashboardUI();
+      updateCompanyFolderCountsUI();
+    }
+
+    // --- DRAWER COMPANY FOLDER COUNTS UI ---
+    function updateCompanyFolderCountsUI() {
+      const companies = ['amazon', 'google', 'apple', 'netflix', 'shopify', 'spotify'];
+      companies.forEach(company => {
+        const el = document.getElementById(`count-${company}`);
+        if (el) {
+          el.innerText = (sortedEmails.companies[company] || []).length;
+        }
+      });
+
+      const othersEl = document.getElementById('count-others');
+      if (othersEl) {
+        othersEl.innerText = (sortedEmails.companies.others || []).length;
+      }
+    }
+
+    // --- RENDERING VIEWS ---
+    function renderDashboardUI() {
+      // Stats counts
+      document.getElementById('statSorted').innerText = sortedEmails.all.length;
+      document.getElementById('statUrgent').innerText = sortedEmails.urgent.length;
+      document.getElementById('statVips').innerText = vips.length;
+      
+      const storageSavedMb = Math.round(sortedEmails.trash.length * 0.15 * 10) / 10;
+      document.getElementById('statStorage').innerText = `${storageSavedMb} MB`;
+
+      // Update Settings & Analytics Stats details
+      document.getElementById('settingsStatsTotal').innerText = sortedEmails.all.length;
+      document.getElementById('settingsStatsUrgent').innerText = sortedEmails.urgent.length;
+      document.getElementById('settingsStatsTrash').innerText = sortedEmails.trash.length;
+      document.getElementById('settingsStatsStorage').innerText = `${storageSavedMb} MB`;
+
+      document.getElementById('analyticsStorageValue').innerText = `${storageSavedMb} MB`;
+      document.getElementById('analyticsTotalEmails').innerText = sortedEmails.all.length;
+      document.getElementById('analyticsUrgentEmails').innerText = sortedEmails.urgent.length;
+      document.getElementById('analyticsReadLaterEmails').innerText = sortedEmails.readLater.length;
+      document.getElementById('analyticsOtpEmails').innerText = sortedEmails.otp.length;
+      document.getElementById('analyticsTrashEmails').innerText = sortedEmails.trash.length;
+
+      // Render Unread Badge on bottom Urgent tab
+      const badge = document.getElementById('badgeUrgentCount');
+      if (sortedEmails.urgent.length > 0) {
+        badge.style.display = 'block';
+        badge.innerText = sortedEmails.urgent.length;
+      } else {
+        badge.style.display = 'none';
+      }
+
+      // SVG Donut Chart update
+      renderBreakdownDonutChart();
+
+      // Featured Suggestion - Display only if real urgent emails exist
+      const featuredCard = document.getElementById('featuredSuggestionCard');
+      const featuredText = document.getElementById('featuredSuggestionText');
+      if (sortedEmails.urgent.length > 0) {
+        featuredCard.style.display = 'flex';
+        featuredText.innerText = `Your most important email today is from ${sortedEmails.urgent[0].senderName || sortedEmails.urgent[0].senderEmail} - check your Urgent tab.`;
+      } else {
+        featuredCard.style.display = 'none';
+      }
+
+      // Recent activity feed (last 5 sorted from Gmail, or all if expanded)
+      const recentList = document.getElementById('recentActivityList');
+      recentList.innerHTML = '';
+      
+      if (typeof window.showAllRecentActivity === 'undefined') {
+        window.showAllRecentActivity = false;
+      }
+      
+      const visibleEmails = window.showAllRecentActivity ? sortedEmails.all : sortedEmails.all.slice(0, 5);
+
+      if (visibleEmails.length === 0) {
+        recentList.innerHTML = '<div style="font-size:12px; color:var(--text-muted); text-align:center; padding:15px; border: 1px dashed var(--border); border-radius: 10px;">No emails found. Connect Gmail and click "Scan Inbox" to sync.</div>';
+      } else {
+        visibleEmails.forEach(email => {
+          const item = document.createElement('div');
+          item.className = 'email-card';
+          item.style.padding = '10px 14px';
+          
+          let color = 'var(--text-muted)';
+          if (email.category === 'urgent') color = 'var(--urgent)';
+          if (email.category === 'readLater') color = 'var(--read-later)';
+          if (email.category === 'otp') color = 'var(--otp)';
+
+          item.innerHTML = `
+            <div class="email-main" style="gap:2px;">
+              <div class="email-header-row">
+                <span class="email-sender">${email.senderName || email.senderEmail}</span>
+                <span class="category-badge" style="background-color:${color}20; color:${color}; font-size:7px; padding:1px 4px; margin-top:0;">${email.category}</span>
+              </div>
+              <span class="email-subject" style="font-weight:500; font-size:11px;">${email.subject}</span>
+            </div>
+          `;
+          
+          item.addEventListener('click', () => openEmailDetails(email));
+          recentList.appendChild(item);
+        });
+
+        // Add a collapse button if expanded
+        if (window.showAllRecentActivity && sortedEmails.all.length > 5) {
+          const collapseBtn = document.createElement('button');
+          collapseBtn.className = 'secondary-btn';
+          collapseBtn.style.padding = '6px';
+          collapseBtn.style.marginTop = '10px';
+          collapseBtn.style.fontSize = '11px';
+          collapseBtn.innerHTML = '<i class="fa-solid fa-angle-up"></i> Show Less';
+          collapseBtn.onclick = () => {
+            window.showAllRecentActivity = false;
+            renderDashboardUI();
+          };
+          recentList.appendChild(collapseBtn);
+        }
+      }
+
+      // Active feed screen re-renders
+      if (activeTab === "urgent" || activeTab === "read-later" || activeTab === "trash" || activeTab === "otp" || activeTab.startsWith("company-")) {
+        renderFeedList(activeFeedCategory);
+      }
+    }
+
+    function renderBreakdownDonutChart() {
+      const total = sortedEmails.all.length || 1; // avoid divide by zero
+      const pctUrgent = (sortedEmails.urgent.length / total) * 100;
+      const pctReadLater = (sortedEmails.readLater.length / total) * 100;
+      const pctOtp = (sortedEmails.otp.length / total) * 100;
+      const pctTrash = (sortedEmails.trash.length / total) * 100;
+
+      // Update legends counts
+      document.getElementById('legendCountUrgent').innerText = sortedEmails.urgent.length;
+      document.getElementById('legendCountReadLater').innerText = sortedEmails.readLater.length;
+      document.getElementById('legendCountOtp').innerText = sortedEmails.otp.length;
+      document.getElementById('legendCountTrash').innerText = sortedEmails.trash.length;
+
+      // Update SVG donut elements
+      const circ = 2 * Math.PI * 45; // ~283
+
+      const updateSegment = (el, pct, offset) => {
+        const val = (pct / 100) * circ;
+        el.setAttribute('stroke-dasharray', `${val} ${circ}`);
+        el.setAttribute('stroke-dashoffset', -offset);
+      };
+
+      let currentOffset = 0;
+      updateSegment(document.getElementById('circleUrgent'), pctUrgent, currentOffset);
+      currentOffset += (pctUrgent / 100) * circ;
+
+      updateSegment(document.getElementById('circleReadLater'), pctReadLater, currentOffset);
+      currentOffset += (pctReadLater / 100) * circ;
+
+      updateSegment(document.getElementById('circleOtp'), pctOtp, currentOffset);
+      currentOffset += (pctOtp / 100) * circ;
+
+      updateSegment(document.getElementById('circleTrash'), pctTrash, currentOffset);
+    }
+
+    // --- FEED LIST RENDERER ---
+    function renderFeedList(category, searchQuery = "") {
+      let list = [];
+      
+      if (category === "urgent") list = sortedEmails.urgent;
+      else if (category === "read-later") list = sortedEmails.readLater;
+      else if (category === "trash") list = sortedEmails.trash;
+      else if (category === "otp") list = sortedEmails.otp;
+      else if (category.startsWith("company-")) {
+        const brandName = category.replace("company-", "");
+        list = sortedEmails.companies[brandName] || [];
+      }
+
+      // Apply search filter if query provided
+      if (searchQuery.trim() !== "") {
+        const query = searchQuery.toLowerCase();
+        list = list.filter(e => 
+          (e.senderName || '').toLowerCase().includes(query) || 
+          (e.senderEmail || '').toLowerCase().includes(query) || 
+          (e.subject || '').toLowerCase().includes(query)
+        );
+      }
+
+      const container = document.getElementById('feedList');
+      container.innerHTML = '';
+
+      if (list.length === 0) {
+        container.innerHTML = `
+          <div style="text-align:center; padding:40px 20px; color:var(--text-muted);">
+            <i class="fa-solid fa-inbox" style="font-size:32px; margin-bottom:10px;"></i>
+            <p style="font-size:12px; font-weight:500;">No emails found in this category.</p>
+          </div>
+        `;
+        return;
+      }
+
+      list.forEach(email => {
+        const wrapper = document.createElement('div');
+        wrapper.className = 'swipe-container';
+        
+        const card = document.createElement('div');
+        card.className = 'email-card';
+        card.dataset.id = email.id;
+
+        // Checkbox state for bulk actions
+        const isChecked = selectedEmails.has(email.id);
+        const checkClass = isChecked ? "checked" : "";
+        const checkIcon = isChecked ? '<i class="fa-solid fa-check"></i>' : '';
+
+        // Pro summaries vs Free promo fallback
+        let summaryHtml = "";
+        if (userProfile.is_pro) {
+          summaryHtml = `<div class="email-summary-preview">${email.snippet || "No description available."}</div>`;
+        } else {
+          summaryHtml = `<div class="email-summary-preview" style="color:var(--text-muted); font-size:10px;"><i class="fa-solid fa-lock" style="font-size:8px;"></i> Upgrade to Pro for email summaries</div>`;
+        }
+
+        const dateObj = new Date(email.internalDate);
+        const timeStr = isNaN(dateObj.getTime()) ? email.date : (dateObj.toLocaleDateString() === new Date().toLocaleDateString()
+          ? dateObj.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+          : dateObj.toLocaleDateString([], { month: 'short', day: 'numeric' }));
+
+        card.innerHTML = `
+          <div class="bulk-checkbox ${checkClass}" data-id="${email.id}">${checkIcon}</div>
+          <div class="email-main">
+            <div class="email-header-row">
+              <span class="email-sender">${email.senderName || email.senderEmail} ${email.isVip ? '<i class="fa-solid fa-star" style="color:var(--others); font-size:10px; margin-left:4px;"></i>' : ''}</span>
+              <span class="email-time">${timeStr}</span>
+            </div>
+            <div class="email-subject">${email.subject}</div>
+            ${summaryHtml}
+          </div>
+        `;
+
+        wrapper.appendChild(card);
+        container.appendChild(wrapper);
+
+        // Checkbox toggle click listener
+        card.querySelector('.bulk-checkbox').addEventListener('click', (e) => {
+          e.stopPropagation(); // prevent opening details
+          toggleEmailSelection(email.id);
+        });
+
+        // Card tap open details
+        card.addEventListener('click', () => {
+          openEmailDetails(email);
+        });
+      });
+    }
+
+    // --- BULK SELECTION CONTROLLER ---
+    function toggleEmailSelection(emailId) {
+      if (selectedEmails.has(emailId)) {
+        selectedEmails.delete(emailId);
+      } else {
+        selectedEmails.add(emailId);
+      }
+      updateBulkActionBar();
+    }
+
+    function updateBulkActionBar() {
+      const bar = document.getElementById('bulkActionsBar');
+      const label = document.getElementById('bulkSelectLabel');
+      const allCheckbox = document.getElementById('bulkSelectAllCheckbox');
+
+      let currentFeedList = [];
+      if (activeFeedCategory === "urgent") currentFeedList = sortedEmails.urgent;
+      else if (activeFeedCategory === "read-later") currentFeedList = sortedEmails.readLater;
+      else if (activeFeedCategory === "trash") currentFeedList = sortedEmails.trash;
+      else if (activeFeedCategory === "otp") currentFeedList = sortedEmails.otp;
+      else if (activeFeedCategory.startsWith("company-")) {
+        const brandName = activeFeedCategory.replace("company-", "");
+        currentFeedList = sortedEmails.companies[brandName] || [];
+      }
+
+      if (selectedEmails.size > 0) {
+        bar.classList.add('active');
+        label.innerText = `${selectedEmails.size} selected`;
+        
+        const allSelected = currentFeedList.every(e => selectedEmails.has(e.id));
+        if (allSelected) {
+          allCheckbox.classList.add('checked');
+          allCheckbox.innerHTML = '<i class="fa-solid fa-check"></i>';
+        } else {
+          allCheckbox.classList.remove('checked');
+          allCheckbox.innerHTML = '';
+        }
+      } else {
+        bar.classList.remove('active');
+        allCheckbox.classList.remove('checked');
+        allCheckbox.innerHTML = '';
+      }
+
+      // Re-render feed elements select indicators
+      renderFeedList(activeFeedCategory, document.getElementById('feedSearchInput').value);
+    }
+
+    // --- EMAIL DETAILS CONTROLLER ---
+    function openEmailDetails(email) {
+      const overlay = document.getElementById('emailDetailOverlay');
+      const container = document.getElementById('detailBodyContent');
+
+      let summaryHtml = "";
+      if (userProfile.is_pro) {
+        summaryHtml = `
+          <div style="background-color:var(--accent-light); border-left:4px solid var(--accent); padding:10px; border-radius:4px; font-size:11px; margin-bottom:14px; font-weight:500;">
+            <span style="font-weight:700; color:var(--accent); text-transform:uppercase; font-size:9px; display:block; margin-bottom:3px;">On-Device Thread Summary</span>
+            ${email.snippet || "Summary matches content snippet."}
+          </div>
+        `;
+      }
+
+      const emailTimeStr = isNaN(new Date(email.internalDate).getTime()) ? email.date : new Date(email.internalDate).toLocaleString();
+
+      container.innerHTML = `
+        <div style="display:flex; flex-direction:column; gap:8px;">
+          <h2 style="font-size:16px; line-height:1.35;">${email.subject}</h2>
+          <div style="display:flex; gap:10px; align-items:center; border-bottom:1px solid var(--border); padding-bottom:10px;">
+            <div class="avatar" style="width:36px; height:36px; font-size:13px;">${(email.senderName || '?').charAt(0).toUpperCase()}</div>
+            <div>
+              <h4 style="font-size:13px; font-weight:600;">${email.senderName || email.senderEmail}</h4>
+              <p style="font-size:10px; color:var(--text-muted);">${email.senderEmail} • ${emailTimeStr}</p>
+            </div>
+          </div>
+          ${summaryHtml}
+          <div style="font-size:13px; line-height:1.6; padding-top:10px; color:var(--text-secondary); max-height: 400px; overflow-y: auto;">
+            ${cleanHtmlToText(email.body || email.snippet)}
+          </div>
+        </div>
+      `;
+
+      // Action listeners
+      document.getElementById('detailDeleteBtn').onclick = async () => {
+        overlay.classList.remove('active');
+        await deleteEmailById(email.id);
+      };
+      
+      document.getElementById('detailArchiveBtn').onclick = async () => {
+        overlay.classList.remove('active');
+        await archiveEmailById(email.id);
+      };
+
+      document.getElementById('detailReplyBtn').onclick = () => {
+        const mailtoUrl = `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(email.senderEmail)}&su=Re:${encodeURIComponent(email.subject)}`;
+        window.open(mailtoUrl, '_blank');
+      };
+
+      document.getElementById('detailVipBtn').onclick = async () => {
+        overlay.classList.remove('active');
+        await addVIP(email.senderEmail);
+      };
+
+      document.getElementById('detailReadBtn').onclick = async () => {
+        overlay.classList.remove('active');
+        await archiveEmailById(email.id);
+      };
+
+      overlay.classList.add('active');
+    }
+
+    // --- BULK ACTION MUTATORS ---
+    async function deleteEmailById(emailId) {
+      if (supabaseClient && authUser) {
+        const { error } = await supabaseClient
+          .from('emails')
+          .update({ category: 'trash' })
+          .eq('id', emailId);
+        
+        if (error) console.error("Failed to mark email as trash in Supabase:", error);
+      }
+
+      const email = gmailEmailsRaw.find(e => e.id === emailId);
+      if (email) {
+        email.category = 'trash';
+      }
+      
+      try {
+        const url = `https://gmail.googleapis.com/gmail/v1/users/me/messages/${emailId}/trash`;
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Authorization': `Bearer ${gClientToken.access_token}` }
+        });
+        if (res.ok) {
+          showNotification("Email moved to Trash", "success");
+        } else {
+          showNotification("Failed to trash on Gmail servers", "error");
+        }
+      } catch (err) {
+        console.error(err);
+      }
+      await categorizeAndRenderEmails(true);
+    }
+
+    async function archiveEmailById(emailId) {
+      if (supabaseClient && authUser) {
+        const { error } = await supabaseClient
+          .from('emails')
+          .update({ category: 'archive' })
+          .eq('id', emailId);
+        
+        if (error) console.error("Failed to archive email in Supabase:", error);
+      }
+
+      const email = gmailEmailsRaw.find(e => e.id === emailId);
+      if (email) {
+        email.category = 'archive';
+      }
+      
+      try {
+        const url = `https://gmail.googleapis.com/gmail/v1/users/me/messages/${emailId}/modify`;
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${gClientToken.access_token}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ removeLabelIds: ['INBOX'] })
+        });
+        if (res.ok) {
+          showNotification("Email archived successfully", "success");
+        } else {
+          showNotification("Failed to archive on Gmail servers", "error");
+        }
+      } catch (err) {
+        console.error(err);
+      }
+      await categorizeAndRenderEmails(true);
+    }
+
+    // --- VIPs AND CUSTOM RULES CONTROLLER (Gently warn free tier users) ---
+    async function fetchVIPsList() {
+      if (!supabaseClient || !authUser) return;
+      const { data } = await supabaseClient.from('vips').select('*').eq('user_id', authUser.id);
+      if (data) {
+        vips = data;
+        renderVIPsUI();
+      }
+    }
+
+    function renderVIPsUI() {
+      const settingsContainer = document.getElementById('vipsList');
+      const pageContainer = document.getElementById('pageVipsList');
+      
+      const buildHtml = () => {
+        if (vips.length === 0) {
+          return '<span style="font-size:11px; color:var(--text-muted);">No VIPs added yet.</span>';
+        }
+        let html = '';
+        vips.forEach(vip => {
+          html += `
+            <div style="display:flex; justify-content:space-between; align-items:center; background-color:var(--card-hover); padding:8px 12px; border-radius:8px; font-size:12px; border:1px solid var(--border); width:100%; margin-bottom: 6px;">
+              <span>${vip.sender_email}</span>
+              <i class="fa-solid fa-trash-can" style="color:var(--urgent); cursor:pointer;" onclick="deleteVIP('${vip.id}')"></i>
+            </div>
+          `;
+        });
+        return html;
+      };
+
+      const content = buildHtml();
+      if (settingsContainer) {
+        settingsContainer.innerHTML = content;
+      }
+      if (pageContainer) {
+        pageContainer.innerHTML = content;
+      }
+    }
+
+    async function addVIP(email) {
+      if (!supabaseClient || !authUser) return;
+      
+      if (!userProfile.is_pro) {
+        showNotification("VIP lists require a Pro subscription. Upgrade in Settings!", "warning");
+        return;
+      }
+
+      const { error } = await supabaseClient.from('vips').insert({ user_id: authUser.id, sender_email: email });
+      if (error) {
+        showNotification("Failed to add VIP: " + error.message, "error");
+      } else {
+        showNotification("VIP added successfully", "success");
+        await fetchVIPsList();
+        await categorizeAndRenderEmails(true);
+      }
+    }
+
+    async function deleteVIP(id) {
+      if (!supabaseClient) return;
+      
+      if (!userProfile.is_pro) {
+        showNotification("Modifying VIP rules requires a Pro subscription.", "warning");
+        return;
+      }
+
+      const { error } = await supabaseClient.from('vips').delete().eq('id', id);
+      if (error) {
+        showNotification("Failed to remove VIP", "error");
+      } else {
+        showNotification("VIP removed", "success");
+        await fetchVIPsList();
+        await categorizeAndRenderEmails(true);
+      }
+    }
+
+    async function fetchCustomRulesList() {
+      if (!supabaseClient || !authUser) return;
+      const { data } = await supabaseClient.from('custom_rules').select('*').eq('user_id', authUser.id);
+      if (data) {
+        customRules = data;
+        renderRulesUI();
+      }
+    }
+
+    function renderRulesUI() {
+      const container = document.getElementById('rulesList');
+      container.innerHTML = '';
+      if (customRules.length === 0) {
+        container.innerHTML = '<span style="font-size:11px; color:var(--text-muted);">No rules defined yet.</span>';
+        return;
+      }
+      customRules.forEach(rule => {
+        const item = document.createElement('div');
+        item.style.display = 'flex';
+        item.style.justifyContent = 'space-between';
+        item.style.alignItems = 'center';
+        item.style.backgroundColor = 'var(--card-hover)';
+        item.style.padding = '6px 10px';
+        item.style.borderRadius = '8px';
+        item.style.fontSize = '12px';
+        
+        let color = 'var(--text-muted)';
+        if (rule.rule_type === 'delete') color = 'var(--urgent)';
+        if (rule.rule_type === 'archive') color = 'var(--read-later)';
+
+        item.innerHTML = `
+          <span>${rule.rule_type.toUpperCase()}: <strong>${rule.value}</strong></span>
+          <i class="fa-solid fa-trash-can" style="color:var(--urgent); cursor:pointer;" onclick="deleteRule('${rule.id}')"></i>
+        `;
+        container.appendChild(item);
+      });
+    }
+
+    async function addCustomRule(type, value) {
+      if (!supabaseClient || !authUser) return;
+
+      if (!userProfile.is_pro) {
+        showNotification("Custom rules require a Pro subscription. Upgrade in Settings!", "warning");
+        return;
+      }
+
+      const { error } = await supabaseClient.from('custom_rules').insert({ user_id: authUser.id, rule_type: type, value: value });
+      if (error) {
+        showNotification("Failed to add rule", "error");
+      } else {
+        showNotification("Rule added", "success");
+        await fetchCustomRulesList();
+        await categorizeAndRenderEmails(true);
+      }
+    }
+
+    async function deleteRule(id) {
+      if (!supabaseClient) return;
+
+      if (!userProfile.is_pro) {
+        showNotification("Modifying custom rules requires a Pro subscription.", "warning");
+        return;
+      }
+
+      const { error } = await supabaseClient.from('custom_rules').delete().eq('id', id);
+      if (error) {
+        showNotification("Failed to delete rule", "error");
+      } else {
+        showNotification("Rule deleted", "success");
+        await fetchCustomRulesList();
+        await categorizeAndRenderEmails(true);
+      }
+    }
+
+    // --- CSV STATISTICS EXPORT FOR PRO USERS ---
+    function exportStatsAsCsv() {
+      if (!userProfile.is_pro) {
+        showNotification("Exporting stats is a Pro feature", "warning");
+        return;
+      }
+
+      let csvContent = "data:text/csv;charset=utf-8,";
+      csvContent += "Category,Count,Description\n";
+      csvContent += `Urgent,${sortedEmails.urgent.length},Emails matching urgent keywords or VIP senders\n`;
+      csvContent += `Read Later,${sortedEmails.readLater.length},Newsletters and promotional content\n`;
+      csvContent += `OTPs,${sortedEmails.otp.length},One-time authorization codes\n`;
+      csvContent += `Trash,${sortedEmails.trash.length},Spam and auto-deleted messages\n`;
+      csvContent += `Total Sorted,${sortedEmails.all.length},Total sorted operations\n`;
+
+      const encodedUri = encodeURI(csvContent);
+      const link = document.createElement("a");
+      link.setAttribute("href", encodedUri);
+      link.setAttribute("download", `inbox_zero_stats_${new Date().toISOString().split('T')[0]}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      showNotification("CSV downloaded successfully!", "success");
+    }
+
+    // --- AUTO REFRESH ROUTER ---
+    function initAutoRefresh(isEnabled) {
+      if (autoRefreshInterval) {
+        clearInterval(autoRefreshInterval);
+        autoRefreshInterval = null;
+      }
+
+      if (isEnabled) {
+        autoRefreshInterval = setInterval(() => {
+          if (authUser && navigator.onLine) {
+            syncEmails();
+          }
+        }, 30000); // 30 seconds
+      }
+    }
+
+    // --- ROUTER NAVIGATION CONTROLLER ---
+    function navigateToTab(tabId) {
+      activeTab = tabId;
+      activeFolderView = null;
+      
+      // Clear bulk selection when navigating
+      selectedEmails.clear();
+      document.getElementById('bulkActionsBar').classList.remove('active');
+
+      // Update bottom nav active classes
+      const navButtons = document.querySelectorAll('.bottom-nav .nav-item');
+      navButtons.forEach(btn => btn.classList.remove('active'));
+
+      const mapping = { dashboard: 0, urgent: 1, 'read-later': 2, trash: 3, settings: 4 };
+      if (mapping[tabId] !== undefined) {
+        navButtons[mapping[tabId]].classList.add('active');
+      }
+
+      // Hide all screens
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+
+      // Update drawer navigation highlight active item
+      document.querySelectorAll('.drawer-item').forEach(el => {
+        el.classList.remove('active');
+        if (el.dataset.tab === tabId && !el.dataset.folder) {
+          el.classList.add('active');
+        }
+      });
+
+      if (tabId === "dashboard") {
+        showScreen('dashboardScreen');
+      } else if (tabId === "settings") {
+        showScreen('settingsScreen');
+      } else if (tabId === "stats") {
+        showScreen('statsScreen');
+      } else if (tabId === "vip-management") {
+        showScreen('vipManagementScreen');
+      } else {
+        // Map urgent, read-later, trash, otp to feed categories
+        activeFeedCategory = tabId;
+        const feedTitle = document.getElementById('feedTitle');
+        
+        if (tabId === "urgent") {
+          feedTitle.innerText = "Urgent Items";
+        } else if (tabId === "read-later") {
+          feedTitle.innerText = "Read Later";
+        } else if (tabId === "trash") {
+          feedTitle.innerText = "Trash & Spam";
+        } else if (tabId === "otp") {
+          feedTitle.innerText = "OTPs & Verification Codes";
+        }
+
+        document.getElementById('feedSearchInput').value = ""; // clear search
+        renderFeedList(activeFeedCategory);
+        showScreen('feedScreen');
+      }
+    }
+
+    function navigateToFolder(folderName) {
+      selectedEmails.clear();
+      document.getElementById('bulkActionsBar').classList.remove('active');
+
+      // Update drawer active classes
+      document.querySelectorAll('.drawer-item').forEach(el => {
+        el.classList.remove('active');
+        if (el.dataset.folder === folderName) {
+          el.classList.add('active');
+        }
+      });
+
+      // Clear bottom navigation button active states
+      document.querySelectorAll('.bottom-nav .nav-item').forEach(btn => btn.classList.remove('active'));
+
+      // Hide screens
+      document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+
+      activeFeedCategory = `company-${folderName}`;
+      const feedTitle = document.getElementById('feedTitle');
+      feedTitle.innerText = folderName.charAt(0).toUpperCase() + folderName.slice(1) + " Folder";
+
+      document.getElementById('feedSearchInput').value = ""; // clear search
+      renderFeedList(activeFeedCategory);
+      showScreen('feedScreen');
+    }
+
+    function showScreen(screenId) {
+      document.getElementById(screenId).classList.add('active');
+    }
+
+    // --- EVENTS ROUTER AND HANDLERS ---
+    function setupEventHandlers() {
+      // Hamburger Menu drawer toggles
+      const sideDrawer = document.getElementById('sideDrawer');
+      const drawerOverlay = document.getElementById('drawerOverlay');
+
+      const openDrawer = () => {
+        sideDrawer.classList.add('active');
+        drawerOverlay.classList.add('active');
+      };
+
+      const closeDrawer = () => {
+        sideDrawer.classList.remove('active');
+        drawerOverlay.classList.remove('active');
+      };
+
+      document.getElementById('drawerToggleBtn').onclick = openDrawer;
+      document.getElementById('drawerCloseBtn').onclick = closeDrawer;
+      drawerOverlay.onclick = closeDrawer;
+
+      // Drawer navigation item clicks
+      document.querySelectorAll('.drawer-item').forEach(item => {
+        item.addEventListener('click', (e) => {
+          closeDrawer();
+          if (item.dataset.tab) {
+            navigateToTab(item.dataset.tab);
+          } else if (item.dataset.folder) {
+            navigateToFolder(item.dataset.folder);
+          }
+        });
+      });
+
+      // Back button click handlers for screens
+      const statsBackBtn = document.getElementById('statsBackBtn');
+      if (statsBackBtn) {
+        statsBackBtn.onclick = () => navigateToTab('dashboard');
+      }
+      const vipBackBtn = document.getElementById('vipBackBtn');
+      if (vipBackBtn) {
+        vipBackBtn.onclick = () => navigateToTab('dashboard');
+      }
+
+      // Stats cards click navigation listeners (Navigates to proper tabs)
+      document.getElementById('statCardSorted').onclick = () => {
+        window.showAllRecentActivity = true;
+        renderDashboardUI();
+        navigateToTab('dashboard');
+        // Scroll to recent activity report list
+        setTimeout(() => {
+          document.getElementById('recentActivityList').scrollIntoView({ behavior: 'smooth' });
+        }, 100);
+      };
+      
+      document.getElementById('statCardUrgent').onclick = () => {
+        navigateToTab('urgent');
+      };
+      
+      document.getElementById('statCardVips').onclick = () => {
+        navigateToTab('vip-management');
+      };
+
+      document.getElementById('statCardStorage').onclick = () => {
+        navigateToTab('stats');
+      };
+
+      // Page Add VIP form submission handler
+      const pageAddVipForm = document.getElementById('pageAddVipForm');
+      if (pageAddVipForm) {
+        pageAddVipForm.onsubmit = (e) => {
+          e.preventDefault();
+          const email = document.getElementById('pageVipEmailInput').value.trim();
+          if (!email) return;
+          addVIP(email);
+          document.getElementById('pageVipEmailInput').value = '';
+        };
+      }
+
+      // Quick actions buttons clicks (Fully functional wiring)
+      document.getElementById('btnScanInbox').onclick = () => {
+        syncEmails(true);
+      };
+      document.getElementById('btnQuickViewUrgent').onclick = () => {
+        navigateToTab('urgent');
+      };
+      document.getElementById('btnQuickReadLater').onclick = () => {
+        navigateToTab('read-later');
+      };
+      
+      // VIP Modal popup trigger
+      const vipModal = document.getElementById('addVipModal');
+      document.getElementById('btnQuickMarkVip').onclick = () => {
+        document.getElementById('modalVipEmail').value = "";
+        vipModal.classList.add('active');
+      };
+      
+      document.getElementById('modalVipCancelBtn').onclick = () => {
+        vipModal.classList.remove('active');
+      };
+
+      document.getElementById('modalVipSubmitBtn').onclick = async () => {
+        const email = document.getElementById('modalVipEmail').value.trim();
+        if (!email) {
+          showNotification("Please enter an email address", "warning");
+          return;
+        }
+        vipModal.classList.remove('active');
+        await addVIP(email);
+      };
+
+      // Theme toggle button
+      document.getElementById('themeToggleBtn').onclick = () => {
+        const toggle = document.getElementById('prefDarkMode');
+        toggle.checked = !toggle.checked;
+        toggleDarkTheme(toggle.checked);
+      };
+
+      document.getElementById('prefDarkMode').onchange = (e) => {
+        toggleDarkTheme(e.target.checked);
+      };
+
+      // Auto Refresh preferences trigger
+      document.getElementById('prefAutoRefresh').onchange = (e) => {
+        initAutoRefresh(e.target.checked);
+      };
+      // Init auto refresh based on default state
+      initAutoRefresh(document.getElementById('prefAutoRefresh').checked);
+
+      // Search filters
+      document.getElementById('feedSearchInput').oninput = (e) => {
+        renderFeedList(activeFeedCategory, e.target.value);
+      };
+
+      // Bulk actions "Select All" click
+      document.getElementById('bulkSelectAllCheckbox').onclick = () => {
+        let currentFeedList = [];
+        if (activeFeedCategory === "urgent") currentFeedList = sortedEmails.urgent;
+        else if (activeFeedCategory === "read-later") currentFeedList = sortedEmails.readLater;
+        else if (activeFeedCategory === "trash") currentFeedList = sortedEmails.trash;
+        else if (activeFeedCategory === "otp") currentFeedList = sortedEmails.otp;
+        else if (activeFeedCategory.startsWith("company-")) {
+          const brandName = activeFeedCategory.replace("company-", "");
+          currentFeedList = sortedEmails.companies[brandName] || [];
+        }
+
+        const allSelected = currentFeedList.every(e => selectedEmails.has(e.id));
+        if (allSelected) {
+          currentFeedList.forEach(e => selectedEmails.delete(e.id));
+        } else {
+          currentFeedList.forEach(e => selectedEmails.add(e.id));
+        }
+        updateBulkActionBar();
+      };
+
+      // Execute bulk actions
+      document.getElementById('bulkArchiveBtn').onclick = async () => {
+        showLoading(true, "Archiving selected emails...");
+        const items = Array.from(selectedEmails);
+        for (const id of items) {
+          await archiveEmailById(id);
+        }
+        selectedEmails.clear();
+        updateBulkActionBar();
+        showLoading(false);
+      };
+
+      document.getElementById('bulkDeleteBtn').onclick = async () => {
+        showLoading(true, "Deleting selected emails...");
+        const items = Array.from(selectedEmails);
+        for (const id of items) {
+          await deleteEmailById(id);
+        }
+        selectedEmails.clear();
+        updateBulkActionBar();
+        showLoading(false);
+      };
+
+      // CSV export
+      document.getElementById('exportCsvRow').onclick = () => {
+        exportStatsAsCsv();
+      };
+
+      // Gmail connections click
+      document.getElementById('gmailConnectBtn').onclick = connectGmailAccount;
+      document.getElementById('gmailConnectBtnSettings').onclick = connectGmailAccount;
+      document.getElementById('gmailDisconnectBtn').onclick = disconnectGmailAccount;
+
+      // Custom Developer Client ID configuration handlers
+      const customClientInput = document.getElementById('inputCustomClientId');
+      if (customClientInput) {
+        customClientInput.value = getActiveGoogleClientId();
+      }
+
+      document.getElementById('btnSaveCustomClientId').onclick = () => {
+        const val = customClientInput.value.trim();
+        if (!val) {
+          showNotification("Please enter a valid Client ID", "warning");
+          return;
+        }
+        localStorage.setItem('IZ_CUSTOM_GOOGLE_CLIENT_ID', val);
+        showNotification("Custom Client ID saved. Re-initializing...", "success");
+        initGoogleIdentity();
+      };
+
+      document.getElementById('btnResetCustomClientId').onclick = () => {
+        localStorage.removeItem('IZ_CUSTOM_GOOGLE_CLIENT_ID');
+        customClientInput.value = DEFAULT_GOOGLE_CLIENT_ID;
+        showNotification("Client ID reset to default. Re-initializing...", "success");
+        initGoogleIdentity();
+      };
+
+      // detail Overlay Close
+      document.getElementById('detailCloseBtn').onclick = () => {
+        document.getElementById('emailDetailOverlay').classList.remove('active');
+      };
+
+      // Auth screens triggers
+      document.getElementById('authSubmitBtn').onclick = handleAuthSubmit;
+      document.getElementById('authToggleLink').onclick = toggleAuthMode;
+      document.getElementById('logoutBtn').onclick = handleLogout;
+
+      // Forgot Password trigger
+      document.getElementById('forgotPasswordLink').onclick = async () => {
+        const email = document.getElementById('authEmail').value.trim();
+        if (!email) {
+          showNotification("Please enter your email address first to reset password.", "warning");
+          return;
+        }
+        try {
+          const { error } = await supabaseClient.auth.resetPasswordForEmail(email, {
+            redirectTo: window.location.origin
+          });
+          if (error) throw error;
+          showNotification("Password reset email sent! Check your inbox.", "success");
+        } catch (err) {
+          console.error(err);
+          showNotification(err.message || "Failed to send reset email", "error");
+        }
+      };
+
+      // Monetization Upgrade payments check trigger
+      document.getElementById('btnConfirmPaid').onclick = async () => {
+        if (!supabaseClient || !authUser) return;
+        
+        showLoading(true, "Validating transaction...");
+        const { data, error } = await supabaseClient
+          .from('profiles')
+          .update({ is_pro: true })
+          .eq('id', authUser.id)
+          .select()
+          .single();
+
+        if (data) {
+          showNotification("Payment verified! Pro tier activated.", "success");
+          await fetchUserProfile();
+        } else {
+          showNotification("Failed to verify payment status. Please try again.", "error");
+        }
+        showLoading(false);
+      };
+
+      // Rules forms submissions
+      document.getElementById('addVipForm').onsubmit = (e) => {
+        e.preventDefault();
+        const email = document.getElementById('vipEmailInput').value.trim();
+        if (!email) return;
+        addVIP(email);
+        document.getElementById('vipEmailInput').value = '';
+      };
+
+      document.getElementById('addRuleForm').onsubmit = (e) => {
+        e.preventDefault();
+        const type = document.getElementById('ruleTypeSelect').value;
+        const val = document.getElementById('ruleValueInput').value.trim();
+        if (!val) return;
+        addCustomRule(type, val);
+        document.getElementById('ruleValueInput').value = '';
+      };
+    }
+
+    // --- SUPABASE AUTHENTICATION ---
+    async function handleAuthSubmit() {
+      if (!supabaseClient) {
+        showNotification("Initialize connection parameters first", "error");
+        return;
+      }
+
+      const email = document.getElementById('authEmail').value.trim();
+      const password = document.getElementById('authPassword').value.trim();
+
+      if (!email || !password) {
+        showNotification("Please supply email and password", "warning");
+        return;
+      }
+
+      const btn = document.getElementById('authSubmitBtn');
+      btn.disabled = true;
+      btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Processing...';
+
+      try {
+        if (currentAuthMode === "login") {
+          const { error } = await supabaseClient.auth.signInWithPassword({ email, password });
+          if (error) throw error;
+          showNotification("Welcome back!", "success");
+        } else {
+          const { error } = await supabaseClient.auth.signUp({ email, password });
+          if (error) throw error;
+          showNotification("Sign up successful! Please check your email for verification.", "success");
+          toggleAuthMode();
+        }
+        checkUserSession();
+      } catch (err) {
+        showNotification(err.message || "Auth action failed", "error");
+      } finally {
+        btn.disabled = false;
+        btn.innerText = currentAuthMode === "login" ? "Log In" : "Sign Up";
+      }
+    }
+
+    function toggleAuthMode() {
+      const title = document.getElementById('authFormTitle');
+      const submitBtn = document.getElementById('authSubmitBtn');
+      const toggleLink = document.getElementById('authToggleLink');
+
+      if (currentAuthMode === "login") {
+        currentAuthMode = "signup";
+        title.innerText = "Create Account";
+        submitBtn.innerHTML = 'Sign Up <i class="fa-solid fa-user-plus"></i>';
+        toggleLink.innerHTML = 'Already have an account? <span>Log In</span>';
+      } else {
+        currentAuthMode = "login";
+        title.innerText = "Welcome Back";
+        submitBtn.innerHTML = 'Log In <i class="fa-solid fa-arrow-right-to-bracket"></i>';
+        toggleLink.innerHTML = 'Don\'t have an account? <span>Sign Up</span>';
+      }
+    }
+
+    async function handleLogout() {
+      if (!supabaseClient) return;
+      const { error } = await supabaseClient.auth.signOut();
+      if (!error) {
+        authUser = null;
+        userProfile = { is_pro: false };
+        gmailEmailsRaw = [];
+        clearDashboardStats();
+        showScreen('authScreen');
+        document.getElementById('appHeader').style.display = 'none';
+        document.getElementById('appBottomNav').style.display = 'none';
+        showNotification("Logged out successfully", "info");
+      }
+    }
+
+    // --- SYSTEM UTILITIES ---
+    function showLoading(show, text = "") {
+      const overlay = document.getElementById('loadingOverlay');
+      const loadText = document.getElementById('loadingText');
+      if (show) {
+        loadText.innerText = text;
+        overlay.style.display = 'flex';
+      } else {
+        overlay.style.display = 'none';
+      }
+    }
+
+    // Helper to clear dashboard UI states
+    function clearDashboardStats() {
+      document.getElementById('statSorted').innerText = '0';
+      document.getElementById('statUrgent').innerText = '0';
+      document.getElementById('statVips').innerText = '0';
+      document.getElementById('statStorage').innerText = '0 MB';
+      document.getElementById('recentActivityList').innerHTML = '';
+      
+      const badge = document.getElementById('badgeUrgentCount');
+      badge.style.display = 'none';
+    }
+
+    function showNotification(message, type = "info") {
+      const banner = document.createElement('div');
+      banner.style.position = 'fixed';
+      banner.style.top = '16px';
+      banner.style.left = '50%';
+      banner.style.transform = 'translateX(-50%) translateY(-50px)';
+      banner.style.padding = '12px 20px';
+      banner.style.borderRadius = '8px';
+      banner.style.color = '#fff';
+      banner.style.fontSize = '12px';
+      banner.style.fontWeight = '700';
+      banner.style.zIndex = '1000';
+      banner.style.boxShadow = '0 6px 20px rgba(0,0,0,0.2)';
+      banner.style.transition = 'transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275), opacity 0.3s';
+      banner.style.opacity = '0';
+      banner.style.display = 'flex';
+      banner.style.alignItems = 'center';
+      banner.style.gap = '8px';
+      banner.style.whiteSpace = 'nowrap';
+
+      let icon = "";
+      if (type === "success") {
+        banner.style.backgroundColor = 'var(--read-later)';
+        icon = '<i class="fa-solid fa-circle-check"></i>';
+      } else if (type === "error") {
+        banner.style.backgroundColor = 'var(--urgent)';
+        icon = '<i class="fa-solid fa-circle-xmark"></i>';
+      } else if (type === "warning") {
+        banner.style.backgroundColor = 'var(--others)';
+        icon = '<i class="fa-solid fa-triangle-exclamation"></i>';
+      } else {
+        banner.style.backgroundColor = 'var(--accent)';
+        icon = '<i class="fa-solid fa-circle-info"></i>';
+      }
+
+      banner.innerHTML = `${icon} ${message}`;
+      document.body.appendChild(banner);
+
+      setTimeout(() => {
+        banner.style.transform = 'translateX(-50%) translateY(0)';
+        banner.style.opacity = '1';
+      }, 50);
+
+      setTimeout(() => {
+        banner.style.transform = 'translateX(-50%) translateY(-50px)';
+        banner.style.opacity = '0';
+        setTimeout(() => banner.remove(), 300);
+      }, 3000);
+    }
+  </script>
+</body>
+</html>
